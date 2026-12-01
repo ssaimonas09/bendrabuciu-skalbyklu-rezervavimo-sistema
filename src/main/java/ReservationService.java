@@ -1,11 +1,11 @@
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ReservationService {
-    static final int START_STEP_MINUTES = 30;
     private final ReservationStore repository;
     private final Clock clock;
     private final ReservationSettingsSource settingsSource;
@@ -35,7 +35,7 @@ public class ReservationService {
             );
         }
 
-        if (startTime.getMinute() % START_STEP_MINUTES != 0
+        if (startTime.getMinute() % ReservationSettings.START_STEP_MINUTES != 0
                 || startTime.getSecond() != 0 || startTime.getNano() != 0) {
             throw new IllegalArgumentException(
                     "Pasirinkite laiką ties pilna arba puse valandos."
@@ -126,12 +126,10 @@ public class ReservationService {
         ReservationSettings settings = settingsSource.findForDormitory(user.getDormitoryId());
         List<Reservation> reservations = repository.findByDormitoryId(user.getDormitoryId());
         List<LocalDateTime> available = new ArrayList<>();
-        LocalDateTime closing = date.atTime(settings.closesAt());
         LocalDateTime now = LocalDateTime.now(clock);
 
-        for (LocalDateTime start = date.atTime(settings.opensAt());
-             !start.plusMinutes(settings.durationMinutes()).isAfter(closing);
-             start = start.plusMinutes(START_STEP_MINUTES)) {
+        for (LocalTime time : settings.possibleStartTimes()) {
+            LocalDateTime start = date.atTime(time);
             if (!start.isAfter(now)) {
                 continue;
             }

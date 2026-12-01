@@ -41,9 +41,9 @@ flowchart TD
 
 **Projektavimo pasirinkimas.** `ReservationService` per `ReservationStore` gauna ir saugo rezervacijas, o per `ReservationSettingsSource` perskaito bendrabučio nustatymus. Veikiančioje sistemoje duomenis teikia PostgreSQL klasės. Vienetiniame teste tas pats servisas naudoja atminties saugyklą ir fiksuotą laikrodį. Taip rezervavimo taisykles galima išbandyti atskirai nuo duomenų bazės. [Serviso konstruktorius](src/main/java/ReservationService.java#L13) · [Atminties saugykla](src/main/java/InMemoryReservationRepository.java)
 
-**Pakeitimo pavyzdys.** Norint pereiti nuo 30 prie 15 minučių žingsnio, pakeisčiau `START_STEP_MINUTES` ir atnaujinčiau netinkamo laiko pranešimą. Tą pačią konstantą naudoja rezervavimo patikra, laisvų laikų paieška ir formos minučių sąrašas. Patikrinčiau, ar būsimą dieną laisvai mašinai galima pasirinkti ir rezervuoti laiką nuo 07:15, o bandymas rezervuoti nuo 07:10 atmetamas. Dabartiniame HTTP teste netinkamos pradžios pavyzdys yra 13:33. [Laiko žingsnis](src/main/java/ReservationService.java#L8) · [Formos minutės](src/main/java/PageRenderer.java#L131) · [HTTP testas](src/test/java/WebServerIntegrationTest.java#L99)
+**Pakeitimo pavyzdys.** Norint pereiti nuo 30 prie 15 minučių žingsnio, pakeisčiau `START_STEP_MINUTES` ir atnaujinčiau netinkamo laiko pranešimą. Tą pačią konstantą naudoja rezervavimo patikra, laisvų laikų paieška ir formos pradžios laikų sąrašas. Patikrinčiau, ar būsimą dieną laisvai mašinai galima pasirinkti ir rezervuoti laiką nuo 07:15, o bandymas rezervuoti nuo 07:10 atmetamas. Dabartiniame HTTP teste netinkamos pradžios pavyzdys yra 13:33. [Laiko žingsnis](src/main/java/ReservationSettings.java#L6) · [Laiko pasirinkimas formoje](src/main/java/PageRenderer.java#L132) · [HTTP testas](src/test/java/WebServerIntegrationTest.java#L102)
 
-**II etapo funkcijos išliko.** [ReservationServiceTest](src/test/java/ReservationServiceTest.java) tikrina rezervacijos sukūrimą, svetimo bendrabučio mašinos atmetimą, praeities laiko ir darbo valandų ribas, mašinos bei gyventojo konfliktus ir bendrabučių atskyrimą. [WebServerIntegrationTest.residentCanCheckAvailabilityBookAndCancel](src/test/java/WebServerIntegrationTest.java#L99) tikrina laisvų laikų peržiūrą, rezervacijos sukūrimą, perskaitymą, konflikto atmetimą ir atšaukimą per HTTP. Per gynimą šie testai paleidžiami kartu su kitais žemiau nurodyta komanda.
+**II etapo testai.** Visi 19 scenarijų paleidžiami su galutine rezervavimo logika. Pavyzdžiui, galima baigti rezervaciją lygiai 23:00, o gyventojas negali perskaityti ar atšaukti kito gyventojo rezervacijos net tame pačiame bendrabutyje. [II etapo testai](src/test/java/ReservationServiceTest.java) [WebServerIntegrationTest.residentCanCheckAvailabilityBookAndCancel](src/test/java/WebServerIntegrationTest.java#L102) tikrina laisvų laikų peržiūrą, rezervacijos sukūrimą, perskaitymą, konflikto atmetimą ir atšaukimą per HTTP. Per gynimą šie testai paleidžiami kartu su kitais žemiau nurodyta komanda.
 
 ## Pagrindinis kokybės atributas
 
@@ -62,20 +62,20 @@ flowchart TD
 | Sėkmės kriterijus | Faktinis rezultatas | Išvada ir įrodymas |
 | --- | --- | --- |
 | Pakeitus A trukmę iš 60 į 90 min., B turi likti 60 min. Nuo 15:00 A rezervacija turėtų baigtis 16:30, B – 16:00. | 2026-11-23 bandyme su nauja demonstracine PostgreSQL baze gautas būtent toks rezultatas. Abi pabaigas parodė rezervacijų API. | Tikslas pasiektas. [Integracinis testas](src/test/java/WebServerIntegrationTest.java#L51) atskirai patikrina, kad per HTTP pakeitus A nustatymą, B reikšmė išlieka pradinė. |
-| Abiem bendrabučiams turi veikti tas pats rezervavimo metodas ir rezervavimo taisyklių testai. | Pakako pakeisti A nustatymą. Abiejų rezervacijų pabaigą apskaičiavo tas pats metodas. Visi 13 testų praėjo. | Tikslas pasiektas. [Rezervavimo metodas](src/main/java/ReservationService.java#L20) naudoja bendrabučio nustatymus. [Vienetinis testas](src/test/java/ReservationSettingsTest.java#L21) patikrina abi pabaigas su 90 ir 60 min. trukmėmis. |
+| Abiem bendrabučiams turi veikti tas pats rezervavimo metodas ir rezervavimo taisyklių testai. | Pakako pakeisti A nustatymą. Abiejų rezervacijų pabaigą apskaičiavo tas pats metodas. Praėjo visi 19 II etapo scenarijų. | Tikslas pasiektas. [Rezervavimo metodas](src/main/java/ReservationService.java#L20) naudoja bendrabučio nustatymus. [Vienetinis testas](src/test/java/ReservationSettingsTest.java#L25) patikrina abi pabaigas su 90 ir 60 min. trukmėmis. |
 
-Bandymo aplinka: macOS, Docker Desktop, Java 21 ir Maven konteineryje, PostgreSQL 17. Iš 13 testų 9 yra vienetiniai, 4 – su tikra DB. 2026-11-23 17:54 gauta Maven rezultatų suvestinė.
+2026-12-01 visi 25 testai (21 vienetinis ir 4 integraciniai) paleisti su Docker Desktop, Java 21, Maven ir PostgreSQL 17. Visi praėjo tiek švarioje bazėje, tiek pradėjus bandymą su A nustatyta 960 min. ir B nustatyta 540 min. trukme. Trukmės keitimo testas abiem bendrabučiams paruošia po 60 min., per administratoriaus veiksmą pakeičia A į 90 min. ir pabaigoje atkuria ankstesnes reikšmes.
 
 ```text
-Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
 ## SaaS veikimas ir paleidimas
 
-**Prisijungimas.** `HttpAuthentication.signIn` per `PostgresAccounts` patikrina slaptažodį. Jei prisijungti pavyksta, `SessionManager` sukuria sesiją, o naršyklė gauna `HttpOnly` slapuką. Sesija galioja iki 8 valandų. Atsijungus `signOut` ją panaikina. [Prisijungimo ir atsijungimo kodas](src/main/java/HttpAuthentication.java#L17) · [Atsijungimo testas](src/test/java/WebServerIntegrationTest.java#L145)
+**Prisijungimas.** `HttpAuthentication.signIn` per `PostgresAccounts` patikrina slaptažodį. Jei prisijungti pavyksta, `SessionManager` sukuria sesiją, o naršyklė gauna `HttpOnly` slapuką. Sesija galioja iki 8 valandų. Atsijungus `signOut` ją panaikina. [Prisijungimo ir atsijungimo kodas](src/main/java/HttpAuthentication.java#L17) · [Atsijungimo testas](src/test/java/WebServerIntegrationTest.java#L148)
 
-**Bendrabučių atskyrimas.** Serveris gauna bendrabučio ID iš patikrintos paskyros. A gyventojui paprašius B bendrabučio duomenų per API, `requireOwnDormitory` grąžina 403. Atšaukiant rezervaciją, `cancelReservation` jos ieško gyventojo bendrabutyje ir patikrina savininką bei pradžios laiką. Rankiniame bandyme A gyventojo bandymas atšaukti B rezervaciją grąžino 400, o B įrašas išliko. [Bendrabučio patikra](src/main/java/WebServer.java#L227) · [Atšaukimo taisyklė](src/main/java/ReservationService.java#L163) · [Izoliavimo testas](src/test/java/ReservationServiceTest.java#L80)
+**Bendrabučių atskyrimas.** Serveris gauna bendrabučio ID iš patikrintos paskyros. A gyventojui paprašius B bendrabučio duomenų per API, `requireOwnDormitory` grąžina 403. Atšaukiant rezervaciją, `cancelReservation` jos ieško gyventojo bendrabutyje ir patikrina savininką bei pradžios laiką. Rankiniame bandyme A gyventojo bandymas atšaukti B rezervaciją grąžino 400, o B įrašas išliko. [Bendrabučio patikra](src/main/java/WebServer.java#L227) · [Atšaukimo taisyklė](src/main/java/ReservationService.java#L161) · [Skaitymo testas](src/test/java/ReservationServiceTest.java#L150) · [Atšaukimo testas](src/test/java/ReservationServiceTest.java#L159)
 
 **Rolės.** Per `POST /admin/settings` A administratorius savo bendrabučiui gali nustatyti 90 min. ir gauna 200. Gyventojas už tą patį veiksmą gauna 403. Jei A administratorius nurodo B bendrabutį, serveris grąžina 403. Tas pats rolės patikrinimas taikomas kuriant gyventojo paskyrą. Nauja paskyra priskiriama administratoriaus bendrabučiui. [Trukmės keitimas](src/main/java/WebServer.java#L157) · [Paskyros kūrimas](src/main/java/WebServer.java#L166) · [Teisių ir trukmės testas](src/test/java/WebServerIntegrationTest.java#L51)
 
@@ -87,6 +87,8 @@ curl -i -b /tmp/laundry-a.cookies -d 'reservationId=B_REZERVACIJOS_ID' http://lo
 ```
 
 Tikimasi 303 po prisijungimo ir 400 po atšaukimo bandymo. B gyventojas atnaujina savo puslapį ir patikrina, kad rezervacija išliko. Naršyklės ir terminalo sesijos yra atskiros.
+
+**Darbo valandos formoje.** Serveris perskaito gyventojo bendrabučio darbo laiką iš PostgreSQL. Forma ir laisvų laikų paieška naudoja tą patį galimų pradžios laikų sąrašą. Bandomojoje bazėje pakeitus A atidarymą į 06:00, naršyklėje pavyko rezervuoti 06:00–07:00. B formos pirmasis pasirinkimas liko 07:00. [Laikų skaičiavimas](src/main/java/ReservationSettings.java#L8) · [Formos testas](src/test/java/ReservationSettingsTest.java#L42)
 
 **Kliento konfigūracija.** A administratoriui pakeitus A trukmę į 90 min., B liko 60 min. Tai matyti ir abiejų rezervacijų pabaigose. Bandymo eiga ir rezultatai pateikti [palaikomumo skyriuje](#pagrindinis-kokybės-atributas).
 
@@ -122,7 +124,7 @@ I etapo plane ateičiai minėtas ir administratoriaus mašinų valdymas. Mašino
 
 | Priemonė ir paskirtis | Panaudota | Atmesta ar pakeista ir kodėl | Patikrinimas |
 | --- | --- | --- | --- |
-| ChatGPT/Codex: Java, SQL, testų pagalba | HTTP maršrutų, JDBC prieigos, rezervavimo ir testų kodas; vėliau prisijungimo forma su atsijungimu ir HTML perkėlimas į `PageRenderer`, prisijungimo ir slapukų tvarkymas `HttpAuthentication` klasėje bei sesijų saugojimas `SessionManager` klasėje | Pasirinktas paprastas HTML be JavaScript karkaso, kad sąsają būtų lengva suprasti ir paaiškinti; rezervavimo taisyklės paliktos Java modulyje. Kodo peržiūros metu iš HTML pašalinta atsitiktinai įklijuota terminalo komanda | Galutiniame rinkinyje 13 testų. HTTP testai patikrino prisijungimą, teises ir sesijos panaikinimą atsijungus. |
+| ChatGPT/Codex: Java, SQL, testų pagalba | HTTP maršrutų, JDBC prieigos, rezervavimo ir testų kodas; vėliau prisijungimo forma su atsijungimu ir HTML perkėlimas į `PageRenderer`, prisijungimo ir slapukų tvarkymas `HttpAuthentication` klasėje bei sesijų saugojimas `SessionManager` klasėje | Pasirinktas paprastas HTML be JavaScript karkaso, kad sąsają būtų lengva suprasti ir paaiškinti; rezervavimo taisyklės paliktos Java modulyje. Kodo peržiūros metu iš HTML pašalinta atsitiktinai įklijuota terminalo komanda | Su Codex atkurti 19 II etapo scenarijų ir pataisyti integraciniai testai. Visi 25 testai praėjo su abiem išbandytomis pradinėmis konfigūracijomis. |
 | ChatGPT/Codex: dokumento tekstas | README ir šio dokumento struktūros juodraščiai | Patikslinti schemos ir API aprašai: taisyklių tikrinimas priskirtas rezervavimo moduliui, aiškiai atskirtos sesijos ir nepriklausomos `Basic` užklausos. | Schemos veiksmai sutikrinti su Java metodais, o 90/60 bandymo rezultatai – su testų patikromis. |
 | Gemini Pro: I etapo plano peržiūra | I etape aptarti plano pasiūlymai; galutiniame kode Gemini nenaudojamas | Nepasirinkti nepatikrinti arba šiai apimčiai nereikalingi pasiūlymai | I etapo dokumento palyginimas su užduoties reikalavimais |
 

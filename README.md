@@ -25,7 +25,7 @@ Reikia veikiančio Docker Desktop su Docker Compose. Java, Maven ir PostgreSQL a
 
 Abiejuose bendrabučiuose iš pradžių yra mašinos Nr. 2 ir 3. Naują gyventojo paskyrą savo bendrabutyje sukuria administratorius. Norėdami pakeisti paskyrą, paspauskite **Atsijungti** ir prisijunkite kitu vardu tame pačiame lange. Demonstraciniai slaptažodžiai ir `127.0.0.1` prievadai skirti vietiniam naudojimui.
 
-Laikai įvedami Lietuvos laiku: compose.yaml Java procesui nustato Europe/Vilnius. Datą galima pasirinkti kalendoriuje, o valandą (07–22) ir minutę (00 arba 30) – iš 24 valandų formato sąrašų. Rezervacijos pradžia galima kas 30 minučių, kaip rodoma skiltyje „Laisvi laikai“. Skalbimo laikas yra 07:00–23:00; administratorius gali pasirinkti 1–960 minučių trukmę.
+Laikai įvedami Lietuvos laiku (`Europe/Vilnius`). Pasirinkus datą, pradžios laikas pasirenkamas iš vieno sąrašo. Forma naudoja gyventojo bendrabučio darbo valandas ir rezervacijos trukmę iš PostgreSQL. Ji siūlo laikus kas 30 minučių, kad skalbimas baigtųsi iki uždarymo. Kurie iš šių laikų laisvi pasirinktą dieną, rodo skiltis „Laisvi laikai“. Pradinis abiejų bendrabučių darbo laikas yra 07:00–23:00. Administratorius gali pasirinkti 1–960 minučių trukmę.
 
 Sustabdymas: `docker compose down`. PostgreSQL duomenys išlieka Docker tome; jo trinti nereikia. `setup` paslauga pritaiko [accounts.sql](database/accounts.sql) ir jau anksčiau sukurtai vietinei bazei.
 
@@ -46,16 +46,16 @@ Po Docker Desktop paleidimo projekto aplanke vykdykite:
 docker compose run --build --rm app mvn test
 ```
 
-2026-11-23 vietoje paleista `docker compose run --build --rm app mvn test`: **13 testų, 0 nesėkmių, 0 klaidų, 0 praleidimų, BUILD SUCCESS**. Integracijos testai vykdyti su PostgreSQL.
+2026-12-01 su PostgreSQL praėjo **visi 25 testai**. Nė vienas testas nepraleistas.
 
 | Testų klasė | Ką įrodo |
 | --- | --- |
-| [ReservationServiceTest](src/test/java/ReservationServiceTest.java) | Rezervacijos sukūrimas, pradžia 07:00, praeities ir darbo valandų ribos, mašinos bei gyventojo konfliktai ir bendrabučių atskyrimas |
-| [ReservationSettingsTest](src/test/java/ReservationSettingsTest.java) | A rezervacija trunka 90 minučių, B – 60 minučių |
+| [ReservationServiceTest](src/test/java/ReservationServiceTest.java) | Visi 19 II etapo scenarijų. Jie tikrina rezervavimą, laiko ribas, mašinos ir gyventojo konfliktus, prieigą prie savų rezervacijų ir atšaukimą |
+| [ReservationSettingsTest](src/test/java/ReservationSettingsTest.java) | A rezervacija trunka 90 minučių, B – 60 minučių. Atskirai tikrinama, kokius pradžios laikus siūlo 06:00 atsidarančio bendrabučio forma. |
 | [PostgresReservationRepositoryTest](src/test/java/PostgresReservationRepositoryTest.java) | Rezervacijos įrašymas, perskaitymas nauju DB prieigos objektu ir bendrabučių atskyrimas |
 | [WebServerIntegrationTest](src/test/java/WebServerIntegrationTest.java) | Prisijungimas ir teisės, bendrabučio trukmės keitimas, laisvų laikų peržiūra, rezervacijos kūrimas, skaitymas ir atšaukimas. Atsijungus užklausa su tuo pačiu slapuku gauna 401. |
 
-Iš viso yra 9 vienetiniai ir 4 integraciniai testai. Pirmosios dvi klasės veikia be DB. Dvi integracijos testų klasės pilnai vykdomos nurodyta Docker komanda; be `JDBC_URL` jų testai praleidžiami.
+Rinkinyje yra 21 vienetinis testas ir 4 integraciniai testai su PostgreSQL. Nurodyta Docker komanda paleidžia juos visus. Paleidus Maven be `JDBC_URL`, keturi integraciniai testai praleidžiami.
 
 ## Kur rasti kodą
 

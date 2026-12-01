@@ -212,14 +212,14 @@ public class WebServer {
     private void sendHomePage(HttpExchange exchange, Account account, String message, int status)
             throws IOException {
         User user = account.user();
+        ReservationSettings dormitorySettings = settings.findForDormitory(user.getDormitoryId());
         String html;
         if (account.isAdmin()) {
-            int duration = settings.findForDormitory(user.getDormitoryId()).durationMinutes();
-            html = pages.renderAdminHome(account, message, duration);
+            html = pages.renderAdminHome(account, message, dormitorySettings.durationMinutes());
         } else {
             List<WashingMachine> machines = machineCatalog.findMachinesByDormitoryId(user.getDormitoryId());
             List<Reservation> upcomingReservations = service.getUpcomingReservationsForUser(user);
-            html = pages.renderResidentHome(account, message, machines, upcomingReservations);
+            html = pages.renderResidentHome(account, message, machines, upcomingReservations, dormitorySettings);
         }
         send(exchange, status, "text/html", html);
     }

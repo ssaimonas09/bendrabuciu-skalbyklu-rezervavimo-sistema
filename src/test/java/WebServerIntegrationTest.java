@@ -53,12 +53,14 @@ public class WebServerIntegrationTest {
                 new PostgresReservationSettingsRepository(url, dbUser, dbPassword);
         int originalA = settings.findForDormitory(DORMITORY_A_ID).durationMinutes();
         int originalB = settings.findForDormitory(DORMITORY_B_ID).durationMinutes();
-        int changedA = originalA == 90 ? 60 : 90;
         PostgresReservationRepository repository =
                 new PostgresReservationRepository(url, dbUser, dbPassword);
         Reservation first = null;
         Reservation second = null;
         try {
+            settings.updateReservationDuration(DORMITORY_A_ID, 60);
+            settings.updateReservationDuration(DORMITORY_B_ID, 60);
+
             assertEquals(401, getApiResponse("/api/reservations", null).statusCode());
             assertEquals(401, getApiResponse("/api/reservations", "student_1_101:wrong").statusCode());
             assertEquals(403, getApiResponse("/api/reservations?dormitoryId=2",
@@ -73,11 +75,11 @@ public class WebServerIntegrationTest {
                     ADMIN_CREDENTIALS, "minutes=90&dormitoryId=2"));
             assertEquals(400, postFormStatusAs("/admin/settings",
                     ADMIN_CREDENTIALS, "minutes=961&dormitoryId=1"));
-            assertEquals(originalA, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
+            assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
             assertEquals(200, postFormStatusAs("/admin/settings",
-                    ADMIN_CREDENTIALS, "minutes=" + changedA + "&dormitoryId=1"));
-            assertEquals(changedA, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
-            assertEquals(originalB, settings.findForDormitory(DORMITORY_B_ID).durationMinutes());
+                    ADMIN_CREDENTIALS, "minutes=90&dormitoryId=1"));
+            assertEquals(90, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
+            assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).durationMinutes());
 
             LocalDateTime start = LocalDate.now().plusYears(40).atTime(15, 0);
             ReservationService service = new ReservationService(repository,
@@ -86,12 +88,13 @@ public class WebServerIntegrationTest {
                     new WashingMachine(MACHINE_ID, DORMITORY_A_ID), start);
             second = service.createReservation(new User(STUDENT_ID, "B", DORMITORY_B_ID),
                     new WashingMachine(MACHINE_ID, DORMITORY_B_ID), start);
-            assertEquals(start.plusMinutes(changedA), first.getEndTime());
-            assertEquals(start.plusMinutes(originalB), second.getEndTime());
+            assertEquals(start.plusMinutes(90), first.getEndTime());
+            assertEquals(start.plusMinutes(60), second.getEndTime());
         } finally {
             if (first != null) repository.delete(first);
             if (second != null) repository.delete(second);
             settings.updateReservationDuration(DORMITORY_A_ID, originalA);
+            settings.updateReservationDuration(DORMITORY_B_ID, originalB);
         }
     }
 
@@ -99,11 +102,11 @@ public class WebServerIntegrationTest {
     void residentCanCheckAvailabilityBookAndCancel() throws Exception {
         PostgresReservationRepository repository =
                 new PostgresReservationRepository(url, dbUser, dbPassword);
-        LocalDateTime start = LocalDate.now().plusYears(25).atTime(15, 0);
+        LocalDateTime start = LocalDate.now().plusYears(25).atTime(7, 0);
         String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
         String machineAndDate = "machineId=" + MACHINE_ID + "&date=" + start.toLocalDate();
         String availabilityPath = "/api/availability?" + machineAndDate;
-        String reservationForm = machineAndDate + "&hour=15&minute=00";
+        String reservationForm = machineAndDate + "&time=" + start.toLocalTime();
         String requestedStart = "\"" + start + "\"";
         Reservation created = null;
         try {

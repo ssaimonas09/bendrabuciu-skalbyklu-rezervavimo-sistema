@@ -2,6 +2,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -39,9 +40,9 @@ public class PageRenderer {
 
     public String renderResidentHome(Account account, String message,
                                      List<WashingMachine> machines,
-                                     List<Reservation> reservations) throws IOException {
+                                     List<Reservation> reservations, ReservationSettings settings) throws IOException {
         return renderHome(account, message,
-                renderResidentForms(machines) + renderReservations(reservations));
+                renderResidentForms(machines, settings) + renderReservations(reservations));
     }
 
     private String renderHome(Account account, String message, String content) throws IOException {
@@ -75,7 +76,7 @@ public class PageRenderer {
         return body.toString();
     }
 
-    private String renderResidentForms(List<WashingMachine> machines) {
+    private String renderResidentForms(List<WashingMachine> machines, ReservationSettings settings) {
         StringBuilder body = new StringBuilder();
         body.append("<section><h2>Laisvi laikai</h2><form action='/availability'>")
                 .append(renderMachineSelect(machines)).append(renderDateInput())
@@ -83,7 +84,7 @@ public class PageRenderer {
         body.append("<section><h2>Rezervuoti</h2><form method='post' action='/reservations'>")
                 .append(renderMachineSelect(machines))
                 .append(renderDateInput())
-                .append(renderStartTimeSelect())
+                .append(renderStartTimeSelect(settings))
                 .append("<button>Rezervuoti</button></form></section>");
         return body.toString();
     }
@@ -128,26 +129,14 @@ public class PageRenderer {
                 + LocalDate.now() + "' required></label>";
     }
 
-    private static String renderStartTimeSelect() {
-        StringBuilder html = new StringBuilder("<fieldset><legend>Laikas (24 val.)</legend>"
-                + "<div class='time-select'><label>Valanda <select name='hour' required>"
+    private static String renderStartTimeSelect(ReservationSettings settings) {
+        StringBuilder html = new StringBuilder("<label>Pradžios laikas <select name='time' required>"
                 + "<option value='' selected disabled>Pasirinkti</option>");
-        for (int hour = 7; hour <= 22; hour++) {
-            String value = formatTwoDigits(hour);
+        for (LocalTime start : settings.possibleStartTimes()) {
+            String value = start.format(DISPLAY_TIME);
             html.append("<option value='").append(value).append("'>").append(value).append("</option>");
         }
-        html.append("</select></label><span aria-hidden='true'>:</span>"
-                + "<label>Minutė <select name='minute' required>"
-                + "<option value='' selected disabled>Pasirinkti</option>");
-        for (int minute = 0; minute < 60; minute += ReservationService.START_STEP_MINUTES) {
-            String value = formatTwoDigits(minute);
-            html.append("<option value='").append(value).append("'>").append(value).append("</option>");
-        }
-        return html.append("</select></label></div></fieldset>").toString();
-    }
-
-    private static String formatTwoDigits(int number) {
-        return number < 10 ? "0" + number : Integer.toString(number);
+        return html.append("</select></label>").toString();
     }
 
     private String renderMachineSelect(List<WashingMachine> machines) {

@@ -2,159 +2,211 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ReservationServiceTest {
     private static final int DORMITORY_A_ID = 1;
     private static final int DORMITORY_B_ID = 2;
-    private static final int STUDENT_ID = 101;
-    private static final int OTHER_STUDENT_ID = 102;
-    private static final int MACHINE_ID = 2;
-    private static final int OTHER_MACHINE_ID = 3;
+    private static final LocalDate BOOKING_DATE = LocalDate.of(2030, 11, 20);
+
+    private final User studentA = new User(101, "Student A", DORMITORY_A_ID);
+    private final User neighbourA = new User(102, "Neighbour A", DORMITORY_A_ID);
+    private final User studentB = new User(101, "Student B", DORMITORY_B_ID);
+    private final WashingMachine machineA = new WashingMachine(2, DORMITORY_A_ID);
+    private final WashingMachine secondMachineA = new WashingMachine(3, DORMITORY_A_ID);
+    private final WashingMachine machineB = new WashingMachine(2, DORMITORY_B_ID);
+    private final LocalDateTime start = BOOKING_DATE.atTime(15, 0);
 
     private final InMemoryReservationRepository repository = new InMemoryReservationRepository();
-    private final ReservationService service = createServiceWithFixedClock();
+    private final Clock clock = Clock.fixed(Instant.parse("2030-11-19T12:00:00Z"), ZoneOffset.UTC);
+    private final ReservationSettings settings = new ReservationSettings(
+            60, LocalTime.of(7, 0), LocalTime.of(23, 0));
+    private final ReservationService service = new ReservationService(repository, clock, id -> settings);
 
     @Test
     void createsReservationInOwnDormitory() {
-        User student = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
-        WashingMachine machine = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
+        Reservation reservation = service.createReservation(studentA, machineA, start);
 
-        LocalDateTime startTime = LocalDateTime.of(2030, 11, 20, 15, 0);
-        LocalDateTime expectedEndTime = LocalDateTime.of(2030, 11, 20, 16, 0);
-
-        Reservation reservation = service.createReservation(student, machine, startTime);
-
-        List<Reservation> storedReservations = repository.findByDormitoryId(DORMITORY_A_ID);
-
-        assertEquals(1, storedReservations.size());
-        Reservation storedReservation = storedReservations.get(0);
-        assertEquals(reservation.getId(), storedReservation.getId());
-        assertEquals(student.getId(), storedReservation.getUserId());
-        assertEquals(machine.getId(), storedReservation.getWashingMachineId());
-        assertEquals(student.getDormitoryId(), storedReservation.getDormitoryId());
-        assertEquals(startTime, storedReservation.getStartTime());
-        assertEquals(expectedEndTime, storedReservation.getEndTime());
+        List<Reservation> stored = repository.findByDormitoryId(DORMITORY_A_ID);
+        assertOnlyReservation(stored, reservation);
+        Reservation saved = stored.getFirst();
+        assertEquals(studentA.getId(), saved.getUserId());
+        assertEquals(machineA.getId(), saved.getWashingMachineId());
+        assertEquals(DORMITORY_A_ID, saved.getDormitoryId());
+        assertEquals(start, saved.getStartTime());
+        assertEquals(BOOKING_DATE.atTime(16, 0), saved.getEndTime());
     }
 
     @Test
     void rejectsMachineFromOtherDormitory() {
-        User student = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
-        int otherDormitoryMachineId = 5;
-        WashingMachine machine = new WashingMachine(otherDormitoryMachineId, DORMITORY_B_ID);
-        LocalDateTime start = LocalDateTime.of(2030, 11, 20, 15, 0);
-
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-                service.createReservation(student, machine, start));
+                service.createReservation(studentA, machineB, start));
 
         assertEquals("Negalima rezervuoti kito bendrabučio mašinos.", error.getMessage());
-        assertEquals(0, repository.findByDormitoryId(DORMITORY_A_ID).size());
-        assertEquals(0, repository.findByDormitoryId(DORMITORY_B_ID).size());
+        assertTrue(repository.findByDormitoryId(DORMITORY_A_ID).isEmpty());
+        assertTrue(repository.findByDormitoryId(DORMITORY_B_ID).isEmpty());
     }
 
     @Test
-    void rejectsMachineOverlapAndAllowsAdjacentReservation() {
-        User studentA = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
-        User studentB = new User(OTHER_STUDENT_ID, "Student B", DORMITORY_A_ID);
-        WashingMachine machine = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
-
-        LocalDateTime startTime = LocalDateTime.of(2030, 11, 20, 15, 0);
-
-        service.createReservation(studentA, machine, startTime);
+    void rejectsOverlappingReservationsForSameMachine() {
+        Reservation first = service.createReservation(studentA, machineA, start);
 
         assertThrows(IllegalArgumentException.class, () ->
-                service.createReservation(studentB, machine, startTime.plusMinutes(30)));
-
-        assertEquals(1, repository.findByDormitoryId(DORMITORY_A_ID).size());
-        Reservation adjacent = service.createReservation(studentB, machine, startTime.plusHours(1));
-        assertEquals(startTime.plusHours(2), adjacent.getEndTime());
+                service.createReservation(neighbourA, machineA, start.plusMinutes(30)));
+        assertOnlyReservation(repository.findByDormitoryId(DORMITORY_A_ID), first);
     }
 
     @Test
-    void cannotReadOrCancelOtherDormitoryReservation() {
-        User studentA = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
-        User studentB = new User(STUDENT_ID, "Student B", DORMITORY_B_ID);
-        WashingMachine machineA = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
-        WashingMachine machineB = new WashingMachine(MACHINE_ID, DORMITORY_B_ID);
+    void rejectsReservationOverlappingFromEarlierStart() {
+        Reservation first = service.createReservation(studentA, machineA, start);
 
-        LocalDateTime startTime = LocalDateTime.of(2030, 11, 20, 15, 0);
-
-        Reservation reservationA = service.createReservation(studentA, machineA, startTime);
-        Reservation reservationB = service.createReservation(studentB, machineB, startTime);
-
-        List<Reservation> reservationsA = service.getUpcomingReservationsForUser(studentA);
-        assertEquals(1, reservationsA.size());
-        assertEquals(reservationA.getId(), reservationsA.get(0).getId());
         assertThrows(IllegalArgumentException.class, () ->
-                service.cancelReservation(studentA, reservationB.getId()));
-
-        List<Reservation> reservationsB = service.getUpcomingReservationsForUser(studentB);
-
-        assertEquals(1, reservationsB.size());
-        assertEquals(reservationB.getId(), reservationsB.get(0).getId());
+                service.createReservation(neighbourA, machineA, start.minusMinutes(30)));
+        assertOnlyReservation(repository.findByDormitoryId(DORMITORY_A_ID), first);
     }
 
     @Test
-    void rejectsPastStartTime() {
-        User student = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
-        WashingMachine machine = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
-        LocalDateTime yesterday = LocalDateTime.of(2030, 11, 18, 15, 0);
+    void allowsAdjacentReservationsForSameMachine() {
+        service.createReservation(studentA, machineA, start);
+        Reservation second = service.createReservation(neighbourA, machineA, start.plusHours(1));
+
+        assertEquals(2, repository.findByDormitoryId(DORMITORY_A_ID).size());
+        assertEquals(BOOKING_DATE.atTime(17, 0), second.getEndTime());
+    }
+
+    @Test
+    void rejectsOverlappingReservationsForSameUser() {
+        Reservation first = service.createReservation(studentA, machineA, start);
 
         assertThrows(IllegalArgumentException.class, () ->
-                service.createReservation(student, machine, yesterday));
-        assertEquals(0, repository.findByDormitoryId(DORMITORY_A_ID).size());
+                service.createReservation(studentA, secondMachineA, start.plusMinutes(30)));
+        assertOnlyReservation(repository.findByDormitoryId(DORMITORY_A_ID), first);
+    }
+
+    @Test
+    void allowsAdjacentReservationsForSameUser() {
+        service.createReservation(studentA, machineA, start);
+        service.createReservation(studentA, secondMachineA, start.plusHours(1));
+
+        assertEquals(2, repository.findByDormitoryId(DORMITORY_A_ID).size());
+    }
+
+    @Test
+    void rejectsReservationBeforeOpeningTime() {
+        assertThrows(IllegalArgumentException.class, () ->
+                service.createReservation(studentA, machineA, BOOKING_DATE.atTime(6, 30)));
+        assertTrue(repository.findByDormitoryId(DORMITORY_A_ID).isEmpty());
+    }
+
+    @Test
+    void allowsReservationStartingAtOpeningTime() {
+        Reservation reservation = service.createReservation(studentA, machineA, BOOKING_DATE.atTime(7, 0));
+
+        assertEquals(BOOKING_DATE.atTime(7, 0), reservation.getStartTime());
+        assertEquals(BOOKING_DATE.atTime(8, 0), reservation.getEndTime());
+    }
+
+    @Test
+    void allowsReservationEndingAtClosingTime() {
+        Reservation reservation = service.createReservation(studentA, machineA, BOOKING_DATE.atTime(22, 0));
+
+        assertOnlyReservation(repository.findByDormitoryId(DORMITORY_A_ID), reservation);
+        assertEquals(BOOKING_DATE.atTime(23, 0), reservation.getEndTime());
     }
 
     @Test
     void rejectsReservationEndingAfterClosingTime() {
-        User student = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
-        WashingMachine machine = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
-        LocalDateTime start = LocalDateTime.of(2030, 11, 20, 22, 30);
-
         assertThrows(IllegalArgumentException.class, () ->
-                service.createReservation(student, machine, start));
-        assertEquals(0, repository.findByDormitoryId(DORMITORY_A_ID).size());
+                service.createReservation(studentA, machineA, BOOKING_DATE.atTime(22, 30)));
+        assertTrue(repository.findByDormitoryId(DORMITORY_A_ID).isEmpty());
     }
 
     @Test
-    void rejectsOverlappingReservationsForSameStudent() {
-        User student = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
-        WashingMachine firstMachine = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
-        WashingMachine secondMachine = new WashingMachine(OTHER_MACHINE_ID, DORMITORY_A_ID);
-        LocalDateTime start = LocalDateTime.of(2030, 11, 20, 15, 0);
+    void rejectsPastReservation() {
+        LocalDateTime oneHourAgo = LocalDateTime.now(clock).minusHours(1);
 
-        service.createReservation(student, firstMachine, start);
-        assertThrows(IllegalArgumentException.class, () ->
-                service.createReservation(student, secondMachine, start.plusMinutes(30)));
-        assertEquals(1, repository.findByDormitoryId(DORMITORY_A_ID).size());
+        assertThrows(IllegalArgumentException.class, () -> service.createReservation(studentA, machineA, oneHourAgo));
+        assertTrue(repository.findByDormitoryId(DORMITORY_A_ID).isEmpty());
     }
 
     @Test
-    void allowsReservationAtOpeningTime() {
-        User student = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
-        WashingMachine machine = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
-        LocalDateTime openingTime = LocalDateTime.of(2030, 11, 20, 7, 0);
+    void rejectsReservationAtCurrentTime() {
+        LocalDateTime now = LocalDateTime.now(clock);
 
-        Reservation reservation = service.createReservation(student, machine, openingTime);
-
-        assertEquals(openingTime, reservation.getStartTime());
-        assertEquals(openingTime.plusHours(1), reservation.getEndTime());
+        assertThrows(IllegalArgumentException.class, () -> service.createReservation(studentA, machineA, now));
+        assertTrue(repository.findByDormitoryId(DORMITORY_A_ID).isEmpty());
     }
 
-    private ReservationService createServiceWithFixedClock() {
-        Clock testClock = Clock.fixed(
-                Instant.parse("2030-11-19T12:00:00Z"),
-                ZoneOffset.UTC
-        );
+    @Test
+    void cannotSeeOtherDormitoryReservationsWithSameUserId() {
+        Reservation reservationA = service.createReservation(studentA, machineA, start);
+        Reservation reservationB = service.createReservation(studentB, machineB, start);
 
-        return new ReservationService(repository, testClock,
-                id -> new ReservationSettings(60,
-                        LocalTime.of(7, 0), LocalTime.of(23, 0)));
+        assertOnlyReservation(service.getUpcomingReservationsForUser(studentA), reservationA);
+        assertOnlyReservation(service.getUpcomingReservationsForUser(studentB), reservationB);
+    }
+
+    @Test
+    void cannotCancelOtherDormitoryReservation() {
+        Reservation reservationB = service.createReservation(studentB, machineB, start);
+
+        assertThrows(IllegalArgumentException.class, () -> service.cancelReservation(studentA, reservationB.getId()));
+        assertOnlyReservation(service.getUpcomingReservationsForUser(studentB), reservationB);
+    }
+
+    @Test
+    void cannotSeeOtherStudentsReservationsInSameDormitory() {
+        service.createReservation(neighbourA, machineA, start);
+        Reservation own = service.createReservation(studentA, secondMachineA, start);
+
+        assertOnlyReservation(service.getUpcomingReservationsForUser(studentA), own);
+    }
+
+    @Test
+    void cannotCancelOtherStudentsReservationInSameDormitory() {
+        Reservation neighboursBooking = service.createReservation(neighbourA, machineA, start);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                service.cancelReservation(studentA, neighboursBooking.getId()));
+        assertOnlyReservation(service.getUpcomingReservationsForUser(neighbourA), neighboursBooking);
+    }
+
+    @Test
+    void ownerCanCancelOwnReservation() {
+        Reservation own = service.createReservation(studentA, machineA, start);
+        Reservation neighboursBooking = service.createReservation(neighbourA, machineA, start.plusHours(1));
+
+        service.cancelReservation(studentA, own.getId());
+
+        assertTrue(service.getUpcomingReservationsForUser(studentA).isEmpty());
+        assertOnlyReservation(repository.findByDormitoryId(DORMITORY_A_ID), neighboursBooking);
+    }
+
+    @Test
+    void allowsReservationAfterCancellation() {
+        Reservation cancelled = service.createReservation(studentA, machineA, start);
+        service.cancelReservation(studentA, cancelled.getId());
+
+        Reservation replacement = service.createReservation(studentA, machineA, start);
+
+        List<Reservation> upcoming = service.getUpcomingReservationsForUser(studentA);
+        assertOnlyReservation(upcoming, replacement);
+        assertNotEquals(cancelled.getId(), replacement.getId());
+        assertEquals(machineA.getId(), upcoming.getFirst().getWashingMachineId());
+        assertEquals(start, upcoming.getFirst().getStartTime());
+    }
+
+    private static void assertOnlyReservation(List<Reservation> reservations, Reservation expected) {
+        assertEquals(1, reservations.size());
+        assertEquals(expected.getId(), reservations.getFirst().getId());
     }
 }
