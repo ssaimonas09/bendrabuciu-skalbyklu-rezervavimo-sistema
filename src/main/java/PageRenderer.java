@@ -109,10 +109,8 @@ public class PageRenderer {
     }
 
     private String renderApiLinks() {
-        StringBuilder body = new StringBuilder();
-        body.append("<details class='api'><summary>Techninė informacija</summary>")
-                .append("<p>JSON API: <a href='/api/reservations'>rezervacijos</a></p></details>");
-        return body.toString();
+        return "<details class='api'><summary>Techninė informacija</summary>"
+                + "<p>JSON API: <a href='/api/reservations'>rezervacijos</a></p></details>";
     }
 
     public String renderMessage(String text) {

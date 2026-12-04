@@ -46,7 +46,7 @@ Po Docker Desktop paleidimo projekto aplanke vykdykite:
 docker compose run --build --rm app mvn test
 ```
 
-Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L112) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L61).
+Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L108) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L61).
 
 2026-12-04 bandymams naudota atskira PostgreSQL bazė. Keitėsi A bendrabučio darbo valandos, o B visada dirbo 07:00–23:00.
 

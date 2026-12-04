@@ -75,15 +75,11 @@ public class WebServerIntegrationTest {
                     STUDENT_CREDENTIALS).statusCode());
             assertEquals(200, getApiResponse("/api/reservations?dormitoryId=1",
                     STUDENT_CREDENTIALS).statusCode());
-            assertEquals(403, postFormStatusAs("/admin/settings",
-                    STUDENT_CREDENTIALS, "minutes=90&dormitoryId=1"));
-            assertEquals(403, postFormStatusAs("/admin/settings",
-                    ADMIN_CREDENTIALS, "minutes=90&dormitoryId=2"));
-            assertEquals(400, postFormStatusAs("/admin/settings",
-                    ADMIN_CREDENTIALS, "minutes=961&dormitoryId=1"));
+            assertEquals(403, changeDurationAs(STUDENT_CREDENTIALS, "minutes=90&dormitoryId=1"));
+            assertEquals(403, changeDurationAs(ADMIN_CREDENTIALS, "minutes=90&dormitoryId=2"));
+            assertEquals(400, changeDurationAs(ADMIN_CREDENTIALS, "minutes=961&dormitoryId=1"));
             assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
-            assertEquals(200, postFormStatusAs("/admin/settings",
-                    ADMIN_CREDENTIALS, "minutes=90&dormitoryId=1"));
+            assertEquals(200, changeDurationAs(ADMIN_CREDENTIALS, "minutes=90&dormitoryId=1"));
             assertEquals(90, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
             assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).durationMinutes());
 
@@ -125,7 +121,11 @@ public class WebServerIntegrationTest {
             assertEquals(200, availableBeforeBooking.statusCode());
             assertTrue(availableBeforeBooking.body().contains(requestedStart));
 
-            assertEquals(400, postForm("/reservations", cookie, machineAndDate + "&time=25%3A00").statusCode());
+            assertEquals(400, getApiResponse("/api/availability?machineId=" + MACHINE_ID + "&date=2031-02-30",
+                    STUDENT_CREDENTIALS).statusCode());
+            HttpResponse<String> invalidTime = postForm("/reservations", cookie, machineAndDate + "&time=24%3A00");
+            assertEquals(400, invalidTime.statusCode());
+            assertTrue(invalidTime.body().contains("Netinkamas laikas."));
             assertEquals(400, postForm("/reservations", cookie, machineAndDate + "&time=13%3A33").statusCode());
             assertEquals(200, postForm("/reservations", cookie, reservationForm).statusCode());
             created = repository.findByDormitoryId(DORMITORY_A_ID).stream()
@@ -176,8 +176,8 @@ public class WebServerIntegrationTest {
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    private int postFormStatusAs(String path, String credentials, String form) throws Exception {
-        return postForm(path, signInAndGetCookie(credentials), form).statusCode();
+    private int changeDurationAs(String credentials, String form) throws Exception {
+        return postForm("/admin/settings", signInAndGetCookie(credentials), form).statusCode();
     }
 
     private HttpResponse<String> postForm(String path, String cookie, String form) throws Exception {

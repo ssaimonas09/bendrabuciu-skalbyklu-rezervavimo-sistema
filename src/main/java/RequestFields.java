@@ -2,17 +2,20 @@ import com.sun.net.httpserver.HttpExchange;
 
 import java.io.IOException;
 import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.HashMap;
 import java.util.Map;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 final class RequestFields {
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
+            .withResolverStyle(ResolverStyle.STRICT);
 
     private final Map<String, String> values = new HashMap<>();
 
@@ -20,13 +23,14 @@ final class RequestFields {
         if (encoded == null || encoded.isBlank()) return;
         for (String item : encoded.split("&")) {
             String[] pair = item.split("=", 2);
-            values.put(URLDecoder.decode(pair[0], StandardCharsets.UTF_8),
-                    URLDecoder.decode(pair.length == 2 ? pair[1] : "", StandardCharsets.UTF_8));
+            String name = URLDecoder.decode(pair[0], UTF_8);
+            String value = pair.length == 2 ? URLDecoder.decode(pair[1], UTF_8) : "";
+            values.put(name, value);
         }
     }
 
     static RequestFields fromForm(HttpExchange exchange) throws IOException {
-        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String body = new String(exchange.getRequestBody().readAllBytes(), UTF_8);
         return new RequestFields(body);
     }
 
@@ -50,8 +54,8 @@ final class RequestFields {
         String value = requireField("date");
         try {
             return LocalDate.parse(value.trim());
-        } catch (DateTimeException exception) {
-            throw new IllegalArgumentException("Įveskite datą metai-mėnuo-diena, pvz., 2030-11-22.");
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException("Netinkama data. Pavyzdys – 2030-11-22.");
         }
     }
 
@@ -60,8 +64,8 @@ final class RequestFields {
         String time = requireField("time");
         try {
             return date.atTime(LocalTime.parse(time.trim(), TIME_FORMAT));
-        } catch (DateTimeException exception) {
-            throw new IllegalArgumentException("Įveskite laiką 24 valandų formatu, pvz., 15:00.");
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException("Netinkamas laikas. Pavyzdys – 15:00.");
         }
     }
 }
