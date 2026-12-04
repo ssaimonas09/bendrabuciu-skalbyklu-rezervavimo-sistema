@@ -35,11 +35,11 @@ public class ReservationService {
             );
         }
 
-        if (startTime.getMinute() % ReservationSettings.START_STEP_MINUTES != 0
-                || startTime.getSecond() != 0 || startTime.getNano() != 0) {
-            throw new IllegalArgumentException(
-                    "Pasirinkite laiką ties pilna arba puse valandos."
-            );
+        boolean invalidStartMinute = startTime.getMinute() % ReservationSettings.START_STEP_MINUTES != 0;
+        boolean hasSecondsOrNanos = startTime.getSecond() != 0 || startTime.getNano() != 0;
+
+        if (invalidStartMinute || hasSecondsOrNanos) {
+            throw new IllegalArgumentException("Rezervaciją galima pradėti kas pusvalandį, pavyzdžiui, 15:00 arba 15:30.");
         }
 
         LocalDateTime openingTime = startTime.toLocalDate().atTime(settings.opensAt());
