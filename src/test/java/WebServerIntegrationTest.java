@@ -115,7 +115,7 @@ public class WebServerIntegrationTest {
             assertTrue(availableBeforeBooking.body().contains(requestedStart));
 
             assertEquals(400, postForm("/reservations", cookie, machineAndDate + "&time=25%3A00").statusCode());
-            assertEquals(400, postForm("/reservations", cookie, machineAndDate + "&hour=13&minute=33").statusCode());
+            assertEquals(400, postForm("/reservations", cookie, machineAndDate + "&time=13%3A33").statusCode());
             assertEquals(200, postForm("/reservations", cookie, reservationForm).statusCode());
             created = repository.findByDormitoryId(DORMITORY_A_ID).stream()
                     .filter(item -> item.getUserId() == STUDENT_ID

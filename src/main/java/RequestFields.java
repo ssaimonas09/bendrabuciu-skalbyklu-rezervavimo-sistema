@@ -57,8 +57,7 @@ final class RequestFields {
 
     LocalDateTime parseReservationStart() {
         LocalDate date = parseDate();
-        String time = values.containsKey("time") ? requireField("time")
-                : requireField("hour") + ":" + requireField("minute");
+        String time = requireField("time");
         try {
             return date.atTime(LocalTime.parse(time.trim(), TIME_FORMAT));
         } catch (DateTimeException exception) {
