@@ -57,7 +57,7 @@ public class ReservationServiceTest {
     }
 
     @Test
-    void rejectsOverlappingReservationsForSameMachine() {
+    void rejectsMachineOverlapWhenNewBookingStartsLater() {
         Reservation first = service.createReservation(studentA, machineA, start);
 
         assertThrows(IllegalArgumentException.class, () ->
@@ -66,7 +66,7 @@ public class ReservationServiceTest {
     }
 
     @Test
-    void rejectsReservationOverlappingFromEarlierStart() {
+    void rejectsMachineOverlapWhenNewBookingStartsEarlier() {
         Reservation first = service.createReservation(studentA, machineA, start);
 
         assertThrows(IllegalArgumentException.class, () ->
@@ -192,7 +192,7 @@ public class ReservationServiceTest {
     }
 
     @Test
-    void allowsReservationAfterCancellation() {
+    void canRebookSameMachineAndTimeAfterCancellation() {
         Reservation cancelled = service.createReservation(studentA, machineA, start);
         service.cancelReservation(studentA, cancelled.getId());
 

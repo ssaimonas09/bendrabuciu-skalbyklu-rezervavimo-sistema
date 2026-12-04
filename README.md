@@ -46,16 +46,18 @@ Po Docker Desktop paleidimo projekto aplanke vykdykite:
 docker compose run --build --rm app mvn test
 ```
 
-Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L108) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L61).
+Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L164) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L121).
 
 2026-12-04 bandymams naudota atskira PostgreSQL bazė. Keitėsi A bendrabučio darbo valandos, o B visada dirbo 07:00–23:00.
 
 | A bendrabučio darbo laikas | Praėjo | Praleista |
 | --- | --- | --- |
-| 07:00–23:00 | 25 iš 25 | 0 |
-| 06:00–23:00 | 25 iš 25 | 0 |
-| 08:00–23:00 | 25 iš 25 | 0 |
-| 07:00–16:00 | 25 iš 25 | 0 |
+| 07:00–23:00 | 31 iš 31 | 0 |
+| 06:00–23:00 | 31 iš 31 | 0 |
+| 08:00–23:00 | 31 iš 31 | 0 |
+| 07:00–16:00 | 31 iš 31 | 0 |
+
+Su 07:00–23:00 grafiku pakartotas ir bandymas, kai pradinė A rezervacijos trukmė yra 960 min., o B – 540 min. Praėjo visi 31 testas. Po kiekvieno paleidimo patikrinta, kad darbo valandos ir pradinės trukmės sutampa su reikšmėmis prieš bandymą, o bandomųjų rezervacijų bazėje liko 0.
 
 Norėdami pakartoti bandymą, paleistoje bandomojoje bazėje nustatykite A darbo pradžią ir pabaigą. Šis pavyzdys nustato 08:00–23:00. Tada dar kartą paleiskite testų komandą.
 
@@ -66,11 +68,11 @@ docker compose exec db psql -U laundry -d laundry -c "UPDATE dormitories SET ope
 | Testų klasė | Ką įrodo |
 | --- | --- |
 | [ReservationServiceTest](src/test/java/ReservationServiceTest.java) | Visi 19 II etapo scenarijų. Jie tikrina rezervavimą, laiko ribas, mašinos ir gyventojo konfliktus, prieigą prie savų rezervacijų ir atšaukimą |
-| [ReservationSettingsTest](src/test/java/ReservationSettingsTest.java) | A rezervacija trunka 90 minučių, B – 60 minučių. Atskirai tikrinama, kokius pradžios laikus siūlo 06:00 atsidarančio bendrabučio forma. |
-| [PostgresReservationRepositoryTest](src/test/java/PostgresReservationRepositoryTest.java) | Rezervacijos įrašymas, perskaitymas nauju DB prieigos objektu ir bendrabučių atskyrimas |
-| [WebServerIntegrationTest](src/test/java/WebServerIntegrationTest.java) | Prisijungimas ir teisės, bendrabučio trukmės keitimas, laisvų laikų peržiūra, rezervacijos kūrimas, skaitymas ir atšaukimas. Atsijungus užklausa su tuo pačiu slapuku gauna 401. |
+| [ReservationSettingsTest](src/test/java/ReservationSettingsTest.java) | Su teste nurodytais A ir B nustatymais pradėjus 15:00, pabaiga yra atitinkamai 16:30 ir 16:00. Antras testas tikrina, kokius pradžios laikus forma pasiūlo skalbyklai dirbant 06:00–08:15. |
+| [PostgresReservationRepositoryTest](src/test/java/PostgresReservationRepositoryTest.java) | Įrašo rezervaciją į PostgreSQL ir per kitą saugyklos objektą perskaito jos numerius bei laikus. Patikrina, kad kito bendrabučio sąraše įrašo nėra, o ištrynus jis dingsta ir iš savojo. |
+| [WebServerIntegrationTest](src/test/java/WebServerIntegrationTest.java) | 9 HTTP testai tikrina prisijungimą, prieigą prie savo bendrabučio, trukmės keitimo teises ir ribas, A ir B rezervacijų trukmes, netinkamą datą ir laiką, rezervavimą iki atšaukimo ir atsijungimą. |
 
-Rinkinyje yra 21 vienetinis testas ir 4 integraciniai testai su PostgreSQL. Nurodyta Docker komanda paleidžia juos visus. Paleidus Maven be `JDBC_URL`, keturi integraciniai testai praleidžiami.
+Rinkinyje yra 31 testas. 20 vienetinių testų tikrina rezervavimo taisykles ir trukmės skaičiavimą. Vienas testas tikrina formos siūlomus laikus naudodamas projekto HTML šabloną. Kiti 10 yra integraciniai testai su PostgreSQL. Nurodyta Docker komanda paleidžia juos visus. Paleidus Maven be `JDBC_URL`, 10 integracinių testų praleidžiami.
 
 ## Kur rasti kodą
 

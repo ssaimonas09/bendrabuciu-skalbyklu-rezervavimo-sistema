@@ -1,9 +1,15 @@
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -17,6 +23,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -39,6 +46,9 @@ public class WebServerIntegrationTest {
             new ReservationService(repository, Clock.systemDefaultZone(), settings);
     private final User studentA = new User(STUDENT_ID, "A", DORMITORY_A_ID);
     private final WashingMachine machineA = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
+    private final User studentB = new User(STUDENT_ID, "B", DORMITORY_B_ID);
+    private final WashingMachine machineB = new WashingMachine(MACHINE_ID, DORMITORY_B_ID);
+    private final LocalDate bookingDate = LocalDate.now().plusYears(1);
     private final HttpClient client = HttpClient.newHttpClient();
     private HttpServer server;
     private String base;
@@ -58,100 +68,136 @@ public class WebServerIntegrationTest {
     }
 
     @Test
-    void enforcesApiAccessAndAppliesDormitoryDurationChange() throws Exception {
-        int originalA = settings.findForDormitory(DORMITORY_A_ID).durationMinutes();
-        int originalB = settings.findForDormitory(DORMITORY_B_ID).durationMinutes();
-        Reservation first = null;
-        Reservation second = null;
-        try {
+    void rejectsMissingOrInvalidApiCredentials() throws Exception {
+        assertEquals(401, getApiResponse("/api/reservations", null).statusCode());
+        assertEquals(401, getApiResponse("/api/reservations", "student_1_101:wrong").statusCode());
+    }
+
+    @Test
+    void residentCanQueryOnlyOwnDormitory() throws Exception {
+        assertEquals(200, getApiResponse("/api/reservations?dormitoryId=1", STUDENT_CREDENTIALS).statusCode());
+        assertEquals(403, getApiResponse("/api/reservations?dormitoryId=2", STUDENT_CREDENTIALS).statusCode());
+
+        String otherDormitory = "/api/availability?machineId=" + MACHINE_ID
+                + "&date=" + bookingDate + "&dormitoryId=" + DORMITORY_B_ID;
+        assertEquals(403, getApiResponse(otherDormitory, STUDENT_CREDENTIALS).statusCode());
+    }
+
+    @Nested
+    class DurationSettings {
+        private ReservationSettings originalA;
+        private ReservationSettings originalB;
+
+        @BeforeEach
+        void startBothDormitoriesAtSixtyMinutes() {
+            originalA = settings.findForDormitory(DORMITORY_A_ID);
+            originalB = settings.findForDormitory(DORMITORY_B_ID);
             settings.updateReservationDuration(DORMITORY_A_ID, 60);
             settings.updateReservationDuration(DORMITORY_B_ID, 60);
+        }
 
-            assertEquals(401, getApiResponse("/api/reservations", null).statusCode());
-            assertEquals(401, getApiResponse("/api/reservations", "student_1_101:wrong").statusCode());
-            assertEquals(403, getApiResponse("/api/reservations?dormitoryId=2",
-                    STUDENT_CREDENTIALS).statusCode());
-            assertEquals(403, getApiResponse("/api/availability?machineId=2&date=2030-11-20&dormitoryId=2",
-                    STUDENT_CREDENTIALS).statusCode());
-            assertEquals(200, getApiResponse("/api/reservations?dormitoryId=1",
-                    STUDENT_CREDENTIALS).statusCode());
-            assertEquals(403, changeDurationAs(STUDENT_CREDENTIALS, "minutes=90&dormitoryId=1"));
-            assertEquals(403, changeDurationAs(ADMIN_CREDENTIALS, "minutes=90&dormitoryId=2"));
-            assertEquals(400, changeDurationAs(ADMIN_CREDENTIALS, "minutes=961&dormitoryId=1"));
+        @AfterEach
+        void restoreOriginalDurations() {
+            if (originalA != null) settings.updateReservationDuration(DORMITORY_A_ID, originalA.durationMinutes());
+            if (originalB != null) settings.updateReservationDuration(DORMITORY_B_ID, originalB.durationMinutes());
+        }
+
+        @Test
+        void durationChangeRequiresAnAdministratorOfThatDormitory() throws Exception {
+            assertEquals(403, changeDurationAs(STUDENT_CREDENTIALS, DORMITORY_A_ID, 90));
+            assertEquals(403, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_B_ID, 90));
+
             assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
-            assertEquals(200, changeDurationAs(ADMIN_CREDENTIALS, "minutes=90&dormitoryId=1"));
+            assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).durationMinutes());
+        }
+
+        @Test
+        void rejectsDurationAboveMaximum() throws Exception {
+            assertEquals(400, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, 961));
+            assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
+        }
+
+        @Test
+        void durationChangeAffectsOnlyReservationsInOwnDormitory() throws Exception {
+            assertEquals(200, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, 90));
             assertEquals(90, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
             assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).durationMinutes());
 
-            LocalDate date = LocalDate.now().plusYears(40);
-            User studentB = new User(STUDENT_ID, "B", DORMITORY_B_ID);
-            WashingMachine machineB = new WashingMachine(MACHINE_ID, DORMITORY_B_ID);
-            List<LocalDateTime> commonStarts = new ArrayList<>(
-                    service.getAvailableStartTimes(studentA, machineA, date));
-            commonStarts.retainAll(service.getAvailableStartTimes(studentB, machineB, date));
-            assertFalse(commonStarts.isEmpty(), "Bandymui reikia laiko, kuris laisvas abiejuose bendrabučiuose.");
-
-            LocalDateTime start = commonStarts.getFirst();
-            first = service.createReservation(studentA, machineA, start);
-            second = service.createReservation(studentB, machineB, start);
-            assertEquals(start.plusMinutes(90), first.getEndTime());
-            assertEquals(start.plusMinutes(60), second.getEndTime());
-        } finally {
-            if (first != null) repository.delete(first);
-            if (second != null) repository.delete(second);
-            settings.updateReservationDuration(DORMITORY_A_ID, originalA);
-            settings.updateReservationDuration(DORMITORY_B_ID, originalB);
+            LocalDateTime start = firstCommonStart();
+            Reservation bookingA = service.createReservation(studentA, machineA, start);
+            Reservation bookingB = null;
+            try {
+                bookingB = service.createReservation(studentB, machineB, start);
+                assertEquals(start.plusMinutes(90), bookingA.getEndTime());
+                assertEquals(start.plusMinutes(60), bookingB.getEndTime());
+            } finally {
+                repository.delete(bookingA);
+                if (bookingB != null) repository.delete(bookingB);
+            }
         }
     }
 
     @Test
+    void availabilityRejectsImpossibleDate() throws Exception {
+        String path = "/api/availability?machineId=" + MACHINE_ID + "&date=2031-02-30";
+        HttpResponse<String> response = getApiResponse(path, STUDENT_CREDENTIALS);
+
+        assertEquals(400, response.statusCode());
+        assertTrue(response.body().contains("Netinkama data."));
+    }
+
+    @Test
+    void bookingRejectsInvalidStartTimes() throws Exception {
+        String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
+        String form = "machineId=" + MACHINE_ID + "&date=" + bookingDate;
+
+        HttpResponse<String> invalidClockTime = postForm("/reservations", cookie, formWithTime(form, "24:00"));
+        assertEquals(400, invalidClockTime.statusCode());
+        assertTrue(invalidClockTime.body().contains("Netinkamas laikas."));
+
+        HttpResponse<String> outsideHalfHourStep = postForm("/reservations", cookie, formWithTime(form, "13:33"));
+        assertEquals(400, outsideHalfHourStep.statusCode());
+        assertTrue(outsideHalfHourStep.body().contains("Rezervaciją galima pradėti kas pusvalandį"));
+    }
+
+    @Test
     void residentCanCheckAvailabilityBookAndCancel() throws Exception {
-        LocalDate date = LocalDate.now().plusYears(25);
-        List<LocalDateTime> availableStarts = service.getAvailableStartTimes(studentA, machineA, date);
-        assertFalse(availableStarts.isEmpty(), "Bandymo dieną A bendrabutyje turi būti bent vienas laisvas laikas.");
+        List<LocalDateTime> availableStarts = service.getAvailableStartTimes(studentA, machineA, bookingDate);
+        assertFalse(availableStarts.isEmpty(), "Bandymo dieną reikia laisvo laiko A bendrabutyje.");
         LocalDateTime start = availableStarts.getFirst();
         String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
-        String machineAndDate = "machineId=" + MACHINE_ID + "&date=" + date;
+        String machineAndDate = "machineId=" + MACHINE_ID + "&date=" + bookingDate;
         String availabilityPath = "/api/availability?" + machineAndDate;
-        String reservationForm = machineAndDate + "&time=" + start.toLocalTime();
-        String requestedStart = "\"" + start + "\"";
-        Reservation created = null;
+        String reservationForm = formWithTime(machineAndDate, start.toLocalTime().toString());
+        String requestedStart = start.toString();
+
+        assertTrue(availableTimesAt(availabilityPath).contains(requestedStart));
+
         try {
-            HttpResponse<String> availableBeforeBooking = getApiResponse(availabilityPath, STUDENT_CREDENTIALS);
-            assertEquals(200, availableBeforeBooking.statusCode());
-            assertTrue(availableBeforeBooking.body().contains(requestedStart));
-
-            assertEquals(400, getApiResponse("/api/availability?machineId=" + MACHINE_ID + "&date=2031-02-30",
-                    STUDENT_CREDENTIALS).statusCode());
-            HttpResponse<String> invalidTime = postForm("/reservations", cookie, machineAndDate + "&time=24%3A00");
-            assertEquals(400, invalidTime.statusCode());
-            assertTrue(invalidTime.body().contains("Netinkamas laikas."));
-            assertEquals(400, postForm("/reservations", cookie, machineAndDate + "&time=13%3A33").statusCode());
             assertEquals(200, postForm("/reservations", cookie, reservationForm).statusCode());
-            created = repository.findByDormitoryId(DORMITORY_A_ID).stream()
-                    .filter(item -> item.getUserId() == STUDENT_ID
-                            && item.getWashingMachineId() == MACHINE_ID
-                            && item.getStartTime().equals(start))
-                    .findFirst().orElseThrow();
+            List<Reservation> bookings = studentBookingsAt(start);
+            assertEquals(1, bookings.size());
+            int id = bookings.getFirst().getId();
 
-            HttpResponse<String> rejected = postForm("/reservations", cookie, reservationForm);
-            assertEquals(400, rejected.statusCode());
-            assertTrue(rejected.body().contains("Pasirinktas laikas jau užimtas."));
+            assertFalse(availableTimesAt(availabilityPath).contains(requestedStart));
 
-            HttpResponse<String> availableAfterBooking = getApiResponse(availabilityPath, STUDENT_CREDENTIALS);
-            assertEquals(200, availableAfterBooking.statusCode());
-            assertFalse(availableAfterBooking.body().contains(requestedStart));
+            HttpResponse<String> duplicate = postForm("/reservations", cookie, reservationForm);
+            assertEquals(400, duplicate.statusCode());
+            assertTrue(duplicate.body().contains("Pasirinktas laikas jau užimtas."));
 
-            int id = created.getId();
-            HttpResponse<String> reservations = getApiResponse("/api/reservations", STUDENT_CREDENTIALS);
-            assertEquals(200, reservations.statusCode());
-            assertTrue(reservations.body().contains("\"id\":" + id + ","));
+            List<Integer> reservationIds = residentReservationIds();
+            assertTrue(reservationIds.contains(id));
 
-            assertEquals(200, postForm("/cancel", cookie, "reservationId=" + id).statusCode());
-            assertFalse(repository.findByDormitoryId(DORMITORY_A_ID).stream()
-                    .anyMatch(reservation -> reservation.getId() == id));
+            HttpResponse<String> cancellation = postForm("/cancel", cookie, "reservationId=" + id);
+            assertEquals(200, cancellation.statusCode());
+            assertTrue(studentBookingsAt(start).isEmpty());
+            for (Reservation remaining : repository.findByDormitoryId(DORMITORY_A_ID)) {
+                assertNotEquals(id, remaining.getId());
+            }
         } finally {
-            if (created != null) repository.delete(created);
+            for (Reservation booking : studentBookingsAt(start)) {
+                repository.delete(booking);
+            }
         }
     }
 
@@ -168,6 +214,52 @@ public class WebServerIntegrationTest {
         assertEquals(401, client.send(reservations, HttpResponse.BodyHandlers.discarding()).statusCode());
     }
 
+    private LocalDateTime firstCommonStart() {
+        List<LocalDateTime> startsA = service.getAvailableStartTimes(studentA, machineA, bookingDate);
+        List<LocalDateTime> startsB = service.getAvailableStartTimes(studentB, machineB, bookingDate);
+        for (LocalDateTime start : startsA) {
+            if (startsB.contains(start)) return start;
+        }
+        throw new AssertionError("Bandymui reikia abiejuose bendrabučiuose laisvo laiko.");
+    }
+
+    private List<Reservation> studentBookingsAt(LocalDateTime start) {
+        List<Reservation> bookings = new ArrayList<>();
+        for (Reservation booking : repository.findByDormitoryId(DORMITORY_A_ID)) {
+            if (booking.getUserId() == STUDENT_ID && booking.getWashingMachineId() == MACHINE_ID
+                    && booking.getStartTime().equals(start)) {
+                bookings.add(booking);
+            }
+        }
+        return bookings;
+    }
+
+    private List<String> availableTimesAt(String path) throws Exception {
+        List<String> times = new ArrayList<>();
+        for (JsonElement time : residentApiList(path)) {
+            assertTrue(time.isJsonPrimitive() && time.getAsJsonPrimitive().isString(),
+                    "Kiekvienas pradžios laikas turi būti JSON eilutė.");
+            times.add(time.getAsString());
+        }
+        return times;
+    }
+
+    private List<Integer> residentReservationIds() throws Exception {
+        List<Integer> ids = new ArrayList<>();
+        for (JsonElement reservation : residentApiList("/api/reservations")) {
+            JsonPrimitive id = reservation.getAsJsonObject().getAsJsonPrimitive("id");
+            assertTrue(id != null && id.isNumber(), "Rezervacijos ID turi būti JSON skaičius.");
+            ids.add(Integer.parseInt(id.getAsString()));
+        }
+        return ids;
+    }
+
+    private JsonArray residentApiList(String path) throws Exception {
+        HttpResponse<String> response = getApiResponse(path, STUDENT_CREDENTIALS);
+        assertEquals(200, response.statusCode());
+        return JsonParser.parseString(response.body()).getAsJsonArray();
+    }
+
     private HttpResponse<String> getApiResponse(String path, String credentials) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path)).GET();
         if (credentials != null) {
@@ -176,25 +268,27 @@ public class WebServerIntegrationTest {
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    private int changeDurationAs(String credentials, String form) throws Exception {
+    private int changeDurationAs(String credentials, int dormitoryId, int minutes) throws Exception {
+        String form = "dormitoryId=" + dormitoryId + "&minutes=" + minutes;
         return postForm("/admin/settings", signInAndGetCookie(credentials), form).statusCode();
     }
 
     private HttpResponse<String> postForm(String path, String cookie, String form) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(base + path))
-                .header("Cookie", cookie)
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path))
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(form)).build();
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
+                .POST(HttpRequest.BodyPublishers.ofString(form));
+        if (cookie != null) request.header("Cookie", cookie);
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String formWithTime(String form, String time) {
+        return form + "&time=" + URLEncoder.encode(time, StandardCharsets.UTF_8);
     }
 
     private String signInAndGetCookie(String credentials) throws Exception {
-        int separator = credentials.indexOf(':');
-        HttpRequest request = HttpRequest.newBuilder(URI.create(base + "/login"))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString("login=" + credentials.substring(0, separator)
-                        + "&password=" + credentials.substring(separator + 1))).build();
-        HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
+        String[] loginAndPassword = credentials.split(":", 2);
+        String form = "login=" + loginAndPassword[0] + "&password=" + loginAndPassword[1];
+        HttpResponse<String> response = postForm("/login", null, form);
         assertEquals(303, response.statusCode());
         return response.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
     }
