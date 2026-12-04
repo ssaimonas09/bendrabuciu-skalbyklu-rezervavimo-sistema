@@ -11,7 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,6 +31,14 @@ public class WebServerIntegrationTest {
     private final String url = System.getenv("JDBC_URL");
     private final String dbUser = System.getenv("DB_USER");
     private final String dbPassword = System.getenv("DB_PASSWORD");
+    private final PostgresReservationRepository repository =
+            new PostgresReservationRepository(url, dbUser, dbPassword);
+    private final PostgresReservationSettingsRepository settings =
+            new PostgresReservationSettingsRepository(url, dbUser, dbPassword);
+    private final ReservationService service =
+            new ReservationService(repository, Clock.systemDefaultZone(), settings);
+    private final User studentA = new User(STUDENT_ID, "A", DORMITORY_A_ID);
+    private final WashingMachine machineA = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
     private final HttpClient client = HttpClient.newHttpClient();
     private HttpServer server;
     private String base;
@@ -49,12 +59,8 @@ public class WebServerIntegrationTest {
 
     @Test
     void enforcesApiAccessAndAppliesDormitoryDurationChange() throws Exception {
-        PostgresReservationSettingsRepository settings =
-                new PostgresReservationSettingsRepository(url, dbUser, dbPassword);
         int originalA = settings.findForDormitory(DORMITORY_A_ID).durationMinutes();
         int originalB = settings.findForDormitory(DORMITORY_B_ID).durationMinutes();
-        PostgresReservationRepository repository =
-                new PostgresReservationRepository(url, dbUser, dbPassword);
         Reservation first = null;
         Reservation second = null;
         try {
@@ -81,13 +87,17 @@ public class WebServerIntegrationTest {
             assertEquals(90, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
             assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).durationMinutes());
 
-            LocalDateTime start = LocalDate.now().plusYears(40).atTime(15, 0);
-            ReservationService service = new ReservationService(repository,
-                    Clock.systemDefaultZone(), settings);
-            first = service.createReservation(new User(STUDENT_ID, "A", DORMITORY_A_ID),
-                    new WashingMachine(MACHINE_ID, DORMITORY_A_ID), start);
-            second = service.createReservation(new User(STUDENT_ID, "B", DORMITORY_B_ID),
-                    new WashingMachine(MACHINE_ID, DORMITORY_B_ID), start);
+            LocalDate date = LocalDate.now().plusYears(40);
+            User studentB = new User(STUDENT_ID, "B", DORMITORY_B_ID);
+            WashingMachine machineB = new WashingMachine(MACHINE_ID, DORMITORY_B_ID);
+            List<LocalDateTime> commonStarts = new ArrayList<>(
+                    service.getAvailableStartTimes(studentA, machineA, date));
+            commonStarts.retainAll(service.getAvailableStartTimes(studentB, machineB, date));
+            assertFalse(commonStarts.isEmpty(), "Bandymui reikia laiko, kuris laisvas abiejuose bendrabučiuose.");
+
+            LocalDateTime start = commonStarts.getFirst();
+            first = service.createReservation(studentA, machineA, start);
+            second = service.createReservation(studentB, machineB, start);
             assertEquals(start.plusMinutes(90), first.getEndTime());
             assertEquals(start.plusMinutes(60), second.getEndTime());
         } finally {
@@ -100,11 +110,12 @@ public class WebServerIntegrationTest {
 
     @Test
     void residentCanCheckAvailabilityBookAndCancel() throws Exception {
-        PostgresReservationRepository repository =
-                new PostgresReservationRepository(url, dbUser, dbPassword);
-        LocalDateTime start = LocalDate.now().plusYears(25).atTime(7, 0);
+        LocalDate date = LocalDate.now().plusYears(25);
+        List<LocalDateTime> availableStarts = service.getAvailableStartTimes(studentA, machineA, date);
+        assertFalse(availableStarts.isEmpty(), "Bandymo dieną A bendrabutyje turi būti bent vienas laisvas laikas.");
+        LocalDateTime start = availableStarts.getFirst();
         String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
-        String machineAndDate = "machineId=" + MACHINE_ID + "&date=" + start.toLocalDate();
+        String machineAndDate = "machineId=" + MACHINE_ID + "&date=" + date;
         String availabilityPath = "/api/availability?" + machineAndDate;
         String reservationForm = machineAndDate + "&time=" + start.toLocalTime();
         String requestedStart = "\"" + start + "\"";

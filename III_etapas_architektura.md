@@ -41,9 +41,9 @@ flowchart TD
 
 **Projektavimo pasirinkimas.** `ReservationService` per `ReservationStore` gauna ir saugo rezervacijas, o per `ReservationSettingsSource` perskaito bendrabučio nustatymus. Veikiančioje sistemoje duomenis teikia PostgreSQL klasės. Vienetiniame teste tas pats servisas naudoja atminties saugyklą ir fiksuotą laikrodį. Taip rezervavimo taisykles galima išbandyti atskirai nuo duomenų bazės. [Serviso konstruktorius](src/main/java/ReservationService.java#L13) · [Atminties saugykla](src/main/java/InMemoryReservationRepository.java)
 
-**Pakeitimo pavyzdys.** Norint pereiti nuo 30 prie 15 minučių žingsnio, pakeisčiau `START_STEP_MINUTES` ir atnaujinčiau netinkamo laiko pranešimą. Tą pačią konstantą naudoja rezervavimo patikra, laisvų laikų paieška ir formos pradžios laikų sąrašas. Patikrinčiau, ar būsimą dieną laisvai mašinai galima pasirinkti ir rezervuoti laiką nuo 07:15, o bandymas rezervuoti nuo 07:10 atmetamas. Dabartiniame HTTP teste netinkamos pradžios pavyzdys yra 13:33. [Laiko žingsnis](src/main/java/ReservationSettings.java#L6) · [Laiko pasirinkimas formoje](src/main/java/PageRenderer.java#L132) · [HTTP testas](src/test/java/WebServerIntegrationTest.java#L102)
+**Pakeitimo pavyzdys.** Norint pereiti nuo 30 prie 15 minučių žingsnio, pakeisčiau `START_STEP_MINUTES` ir atnaujinčiau netinkamo laiko pranešimą. Tą pačią konstantą naudoja rezervavimo patikra, laisvų laikų paieška ir formos pradžios laikų sąrašas. Patikrinčiau, ar būsimą dieną laisvai mašinai galima pasirinkti ir rezervuoti laiką nuo 07:15, o bandymas rezervuoti nuo 07:10 atmetamas. Dabartiniame HTTP teste netinkamos pradžios pavyzdys yra 13:33. [Laiko žingsnis](src/main/java/ReservationSettings.java#L6) · [Laiko pasirinkimas formoje](src/main/java/PageRenderer.java#L132) · [HTTP testas](src/test/java/WebServerIntegrationTest.java#L112)
 
-**II etapo testai.** Visi 19 scenarijų paleidžiami su galutine rezervavimo logika. Pavyzdžiui, galima baigti rezervaciją lygiai 23:00, o gyventojas negali perskaityti ar atšaukti kito gyventojo rezervacijos net tame pačiame bendrabutyje. [II etapo testai](src/test/java/ReservationServiceTest.java) [WebServerIntegrationTest.residentCanCheckAvailabilityBookAndCancel](src/test/java/WebServerIntegrationTest.java#L102) tikrina laisvų laikų peržiūrą, rezervacijos sukūrimą, perskaitymą, konflikto atmetimą ir atšaukimą per HTTP. Per gynimą šie testai paleidžiami kartu su kitais žemiau nurodyta komanda.
+**II etapo testai.** Visi 19 scenarijų paleidžiami su galutine rezervavimo logika. Pavyzdžiui, galima baigti rezervaciją lygiai 23:00, o gyventojas negali perskaityti ar atšaukti kito gyventojo rezervacijos net tame pačiame bendrabutyje. [II etapo testai](src/test/java/ReservationServiceTest.java) [WebServerIntegrationTest.residentCanCheckAvailabilityBookAndCancel](src/test/java/WebServerIntegrationTest.java#L112) tikrina laisvų laikų peržiūrą, rezervacijos sukūrimą, perskaitymą, konflikto atmetimą ir atšaukimą per HTTP. Per gynimą šie testai paleidžiami kartu su kitais žemiau nurodyta komanda.
 
 ## Pagrindinis kokybės atributas
 
@@ -54,17 +54,17 @@ flowchart TD
 **Pakartojamas bandymas.** Aplinka – veikiantis Docker Desktop ir pagal [README](README.md#paleidimas) paleista sistema. Prisijungimo duomenys pateikti tame pačiame README.
 
 1. Abiejų administratorių formose nustatyti A ir B trukmes į 60 minučių. Tai svarbu ir pakartotinai naudojant DB.
-2. Pasirinkti tą pačią būsimą datą, kai 15:00–16:30 intervale abu gyventojai ir abiejų bendrabučių mašinos Nr. 2 neturi rezervacijų.
+2. Pasirinkti tą pačią būsimą datą ir pradžią abiem bendrabučiams. Nuo jos iki uždarymo A gyventojas ir jo mašina Nr. 2 turi turėti 90 laisvų minučių, o B gyventojas ir jo mašina Nr. 2 – 60.
 3. A administratoriui pakeisti tik A trukmę į 90 minučių. Prisijungus B administratoriumi patikrinti, kad B liko 60 minučių.
-4. Abiem gyventojams savo bendrabučio mašiną Nr. 2 rezervuoti nuo 15:00. Palyginti naujų rezervacijų pabaigas: A turi būti 16:30, B – 16:00.
+4. Abiem gyventojams rezervuoti savo mašiną Nr. 2 nuo pasirinkto laiko. Pavyzdžiui, pradėjus 15:00, A rezervacija turi baigtis 16:30, o B – 16:00.
 5. Paleisti `docker compose run --build --rm app mvn test` ir patikrinti, kad nėra nesėkmių, klaidų ar praleistų testų.
 
 | Sėkmės kriterijus | Faktinis rezultatas | Išvada ir įrodymas |
 | --- | --- | --- |
-| Pakeitus A trukmę iš 60 į 90 min., B turi likti 60 min. Nuo 15:00 A rezervacija turėtų baigtis 16:30, B – 16:00. | 2026-11-23 bandyme su nauja demonstracine PostgreSQL baze gautas būtent toks rezultatas. Abi pabaigas parodė rezervacijų API. | Tikslas pasiektas. [Integracinis testas](src/test/java/WebServerIntegrationTest.java#L51) atskirai patikrina, kad per HTTP pakeitus A nustatymą, B reikšmė išlieka pradinė. |
+| Pakeitus A trukmę iš 60 į 90 min., B turi likti 60 min. Nuo 15:00 A rezervacija turėtų baigtis 16:30, B – 16:00. | 2026-11-23 bandyme su nauja demonstracine PostgreSQL baze gautas būtent toks rezultatas. Abi pabaigas parodė rezervacijų API. | Tikslas pasiektas. [Integracinis testas](src/test/java/WebServerIntegrationTest.java#L61) atskirai patikrina, kad per HTTP pakeitus A nustatymą, B reikšmė išlieka pradinė. |
 | Abiem bendrabučiams turi veikti tas pats rezervavimo metodas ir rezervavimo taisyklių testai. | Pakako pakeisti A nustatymą. Abiejų rezervacijų pabaigą apskaičiavo tas pats metodas. Praėjo visi 19 II etapo scenarijų. | Tikslas pasiektas. [Rezervavimo metodas](src/main/java/ReservationService.java#L20) naudoja bendrabučio nustatymus. [Vienetinis testas](src/test/java/ReservationSettingsTest.java#L25) patikrina abi pabaigas su 90 ir 60 min. trukmėmis. |
 
-2026-12-01 visi 25 testai (21 vienetinis ir 4 integraciniai) paleisti su Docker Desktop, Java 21, Maven ir PostgreSQL 17. Visi praėjo tiek švarioje bazėje, tiek pradėjus bandymą su A nustatyta 960 min. ir B nustatyta 540 min. trukme. Trukmės keitimo testas abiem bendrabučiams paruošia po 60 min., per administratoriaus veiksmą pakeičia A į 90 min. ir pabaigoje atkuria ankstesnes reikšmes.
+2026-12-01 visi 25 testai (21 vienetinis ir 4 integraciniai) paleisti su Docker Desktop, Java 21, Maven ir PostgreSQL 17. Visi praėjo tiek švarioje bazėje, tiek pradėjus bandymą su A nustatyta 960 min. ir B nustatyta 540 min. trukme. Trukmės keitimo testas abiem bendrabučiams paruošia po 60 min., per administratoriaus veiksmą pakeičia A į 90 min. ir pabaigoje atkuria ankstesnes reikšmes. [Vėlesni bandymai su keturiais darbo grafikais](README.md#automatiniai-testai).
 
 ```text
 Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
@@ -73,11 +73,11 @@ BUILD SUCCESS
 
 ## SaaS veikimas ir paleidimas
 
-**Prisijungimas.** `HttpAuthentication.signIn` per `PostgresAccounts` patikrina slaptažodį. Jei prisijungti pavyksta, `SessionManager` sukuria sesiją, o naršyklė gauna `HttpOnly` slapuką. Sesija galioja iki 8 valandų. Atsijungus `signOut` ją panaikina. [Prisijungimo ir atsijungimo kodas](src/main/java/HttpAuthentication.java#L17) · [Atsijungimo testas](src/test/java/WebServerIntegrationTest.java#L148)
+**Prisijungimas.** `HttpAuthentication.signIn` per `PostgresAccounts` patikrina slaptažodį. Jei prisijungti pavyksta, `SessionManager` sukuria sesiją, o naršyklė gauna `HttpOnly` slapuką. Sesija galioja iki 8 valandų. Atsijungus `signOut` ją panaikina. [Prisijungimo ir atsijungimo kodas](src/main/java/HttpAuthentication.java#L17) · [Atsijungimo testas](src/test/java/WebServerIntegrationTest.java#L159)
 
 **Bendrabučių atskyrimas.** Serveris gauna bendrabučio ID iš patikrintos paskyros. A gyventojui paprašius B bendrabučio duomenų per API, `requireOwnDormitory` grąžina 403. Atšaukiant rezervaciją, `cancelReservation` jos ieško gyventojo bendrabutyje ir patikrina savininką bei pradžios laiką. Rankiniame bandyme A gyventojo bandymas atšaukti B rezervaciją grąžino 400, o B įrašas išliko. [Bendrabučio patikra](src/main/java/WebServer.java#L227) · [Atšaukimo taisyklė](src/main/java/ReservationService.java#L161) · [Skaitymo testas](src/test/java/ReservationServiceTest.java#L150) · [Atšaukimo testas](src/test/java/ReservationServiceTest.java#L159)
 
-**Rolės.** Per `POST /admin/settings` A administratorius savo bendrabučiui gali nustatyti 90 min. ir gauna 200. Gyventojas už tą patį veiksmą gauna 403. Jei A administratorius nurodo B bendrabutį, serveris grąžina 403. Tas pats rolės patikrinimas taikomas kuriant gyventojo paskyrą. Nauja paskyra priskiriama administratoriaus bendrabučiui. [Trukmės keitimas](src/main/java/WebServer.java#L157) · [Paskyros kūrimas](src/main/java/WebServer.java#L166) · [Teisių ir trukmės testas](src/test/java/WebServerIntegrationTest.java#L51)
+**Rolės.** Per `POST /admin/settings` A administratorius savo bendrabučiui gali nustatyti 90 min. ir gauna 200. Gyventojas už tą patį veiksmą gauna 403. Jei A administratorius nurodo B bendrabutį, serveris grąžina 403. Tas pats rolės patikrinimas taikomas kuriant gyventojo paskyrą. Nauja paskyra priskiriama administratoriaus bendrabučiui. [Trukmės keitimas](src/main/java/WebServer.java#L157) · [Paskyros kūrimas](src/main/java/WebServer.java#L166) · [Teisių ir trukmės testas](src/test/java/WebServerIntegrationTest.java#L61)
 
 Norint pakartoti svetimos rezervacijos atšaukimo bandymą, B gyventojas sukuria būsimą rezervaciją ir užsirašo jos numerį. A gyventojas prisijungia žemiau pateikta komanda, o `B_REZERVACIJOS_ID` pakeičia tuo tikru numeriu:
 

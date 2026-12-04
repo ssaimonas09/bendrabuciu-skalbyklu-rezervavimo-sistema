@@ -33,7 +33,7 @@ Sustabdymas: `docker compose down`. PostgreSQL duomenys išlieka Docker tome; jo
 
 - A gyventojas rezervuoja savo mašiną būsimam laikui, mato rezervaciją ir gali ją atšaukti. Jei mašina tuo metu užimta, rezervacija atmetama.
 - A gyventojo `GET /api/reservations?dormitoryId=2` grąžina 403. Be tinkamo prisijungimo API grąžina 401.
-- A administratorius keičia A trukmę iš 60 į 90 minučių; B trukmė lieka 60. Rezervacija nuo 15:00 A baigiasi 16:30, B – 16:00. Prieš bandymą abiejuose bendrabučiuose nustatykite 60 min. ir pasirinkite laisvą būsimą laiką. [Bandymo žingsniai ir rezultatai](III_etapas_architektura.md#pagrindinis-kokybės-atributas).
+- Abiejų bendrabučių administratoriai iš pradžių nustato 60 min. trukmę. Tada A administratorius ją pakeičia į 90 min. Abu gyventojai pasirenka tą patį laisvą laiką, nuo kurio jų rezervacijos telpa į darbo valandas. Pavyzdžiui, pradėjus 15:00, A rezervacija baigiasi 16:30, o B – 16:00. [Bandymo žingsniai ir rezultatai](III_etapas_architektura.md#pagrindinis-kokybės-atributas).
 - Gyventojas negali keisti administratoriaus nustatymų (403). A administratorius negali pakeisti B nustatymų (403).
 
 Puslapis naudoja HTML formas be JavaScript. Prisijungus serveris sukuria 8 valandų sesiją ir naršyklei perduoda `HttpOnly` slapuką; atsijungus sesija panaikinama. Perkrovus serverį reikia prisijungti iš naujo. JSON adresai: `GET /api/reservations` ir `GET /api/availability?machineId=2&date=2030-11-20`. Naršyklė juos pasiekia su sesijos slapuku; tiesioginės API užklausos taip pat priima `Authorization: Basic` antraštę, bet naršyklės puslapiai ją ignoruoja.
@@ -46,7 +46,22 @@ Po Docker Desktop paleidimo projekto aplanke vykdykite:
 docker compose run --build --rm app mvn test
 ```
 
-2026-12-01 su PostgreSQL praėjo **visi 25 testai**. Nė vienas testas nepraleistas.
+Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L112) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L61).
+
+2026-12-04 bandymams naudota atskira PostgreSQL bazė. Keitėsi A bendrabučio darbo valandos, o B visada dirbo 07:00–23:00.
+
+| A bendrabučio darbo laikas | Praėjo | Praleista |
+| --- | --- | --- |
+| 07:00–23:00 | 25 iš 25 | 0 |
+| 06:00–23:00 | 25 iš 25 | 0 |
+| 08:00–23:00 | 25 iš 25 | 0 |
+| 07:00–16:00 | 25 iš 25 | 0 |
+
+Norėdami pakartoti bandymą, paleistoje bandomojoje bazėje nustatykite A darbo pradžią ir pabaigą. Šis pavyzdys nustato 08:00–23:00. Tada dar kartą paleiskite testų komandą.
+
+```bash
+docker compose exec db psql -U laundry -d laundry -c "UPDATE dormitories SET opens_at = '08:00', closes_at = '23:00' WHERE id = 1;"
+```
 
 | Testų klasė | Ką įrodo |
 | --- | --- |
