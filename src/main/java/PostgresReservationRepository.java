@@ -3,7 +3,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,8 +46,8 @@ public class PostgresReservationRepository implements ReservationStore {
             statement.setInt(2, reservation.getDormitoryId());
             statement.setInt(3, reservation.getUserId());
             statement.setInt(4, reservation.getWashingMachineId());
-            statement.setTimestamp(5, Timestamp.valueOf(reservation.getStartTime()));
-            statement.setTimestamp(6, Timestamp.valueOf(reservation.getEndTime()));
+            statement.setObject(5, reservation.getStartTime());
+            statement.setObject(6, reservation.getEndTime());
             statement.executeUpdate();
         } catch (SQLException exception) {
             throw new IllegalStateException("Nepavyko issaugoti rezervacijos.", exception);
@@ -69,8 +69,8 @@ public class PostgresReservationRepository implements ReservationStore {
                             result.getInt("dormitory_id"),
                             result.getInt("user_id"),
                             result.getInt("washing_machine_id"),
-                            result.getTimestamp("start_time").toLocalDateTime(),
-                            result.getTimestamp("end_time").toLocalDateTime()
+                            result.getObject("start_time", LocalDateTime.class),
+                            result.getObject("end_time", LocalDateTime.class)
                     ));
                 }
             }
