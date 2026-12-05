@@ -31,8 +31,7 @@ public final class ReservationSettings {
     }
 
     public boolean matchesStartStep(LocalTime start) {
-        int minutesSinceMidnight = start.getHour() * 60 + start.getMinute();
-        return minutesSinceMidnight % START_STEP_MINUTES == 0
+        return start.getMinute() % START_STEP_MINUTES == 0
                 && start.getSecond() == 0 && start.getNano() == 0;
     }
 
@@ -42,13 +41,21 @@ public final class ReservationSettings {
 
     public List<LocalTime> possibleStartTimes() {
         List<LocalTime> times = new ArrayList<>();
-        int openingMinute = openingTime.toSecondOfDay() / 60;
-        int lastStartMinute = closingTime.toSecondOfDay() / 60 - durationMinutes;
-        for (int minute = openingMinute; minute <= lastStartMinute; minute++) {
-            LocalTime start = LocalTime.MIDNIGHT.plusMinutes(minute);
-            if (!start.isBefore(openingTime) && matchesStartStep(start)) {
+        if (durationMinutes < MIN_DURATION_MINUTES || durationMinutes > MAX_DURATION_MINUTES) {
+            return times;
+        }
+
+        LocalTime lastStart = closingTime.minusMinutes(durationMinutes);
+        if (lastStart.isAfter(closingTime)) {
+            return times;
+        }
+
+        LocalTime start = openingTime;
+        while (!start.isAfter(lastStart)) {
+            if (matchesStartStep(start)) {
                 times.add(start);
             }
+            start = start.plusMinutes(1);
         }
         return times;
     }

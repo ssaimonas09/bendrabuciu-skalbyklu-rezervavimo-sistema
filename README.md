@@ -25,9 +25,9 @@ Paleidimas patikrintas su Docker Desktop 4.99.0 ir Docker Compose 5.7.0. Kontein
 
 Abiejuose bendrabučiuose iš pradžių yra mašinos Nr. 2 ir 3. Naują gyventojo paskyrą savo bendrabutyje sukuria administratorius. Norėdami pakeisti paskyrą, paspauskite **Atsijungti** ir prisijunkite kitu vardu tame pačiame lange. Demonstraciniai slaptažodžiai ir `127.0.0.1` prievadai skirti vietiniam naudojimui.
 
-Laikai įvedami Lietuvos laiku (`Europe/Vilnius`). Pasirinkus datą, pradžios laikas pasirenkamas iš vieno sąrašo. Forma naudoja gyventojo bendrabučio darbo valandas ir rezervacijos trukmę iš PostgreSQL. Ji siūlo laikus kas 30 minučių, kad skalbimas baigtųsi iki uždarymo. Kurie iš šių laikų laisvi pasirinktą dieną, rodo skiltis „Laisvi laikai“. Pradinis abiejų bendrabučių darbo laikas yra 07:00–23:00. Administratorius gali pasirinkti 1–960 minučių trukmę. Formos ir serverio ribos apibrėžtos [`ReservationSettings` klasėje](src/main/java/ReservationSettings.java).
+Laikai įvedami Lietuvos laiku (`Europe/Vilnius`). Pasirinkus datą, pradžios laikas pasirenkamas iš vieno sąrašo. Forma naudoja gyventojo bendrabučio darbo valandas ir rezervacijos trukmę iš PostgreSQL. Ji siūlo laikus kas 30 minučių, kad skalbimas baigtųsi iki uždarymo. Kurie iš šių laikų laisvi pasirinktą dieną, rodo skiltis „Laisvi laikai“. Pradinis abiejų bendrabučių darbo laikas yra 07:00–23:00. Keičiant grafiką tiesiogiai duomenų bazėje, abu laikai turi priklausyti tai pačiai dienai (00:00–23:59), o uždarymas turi būti vėliau už atidarymą. Darbo laikai saugomi minutės tikslumu. PostgreSQL priima `07:10` ir atmeta `07:10:15`. Trukmę keiskite administratoriaus formoje, kur serveris tikrina 1–960 minučių ribas. Keičiant `reservation_minutes` tiesiogiai per SQL, šių ribų reikia laikytis rankiniu būdu. Formos ir serverio ribos apibrėžtos [`ReservationSettings` klasėje](src/main/java/ReservationSettings.java).
 
-Sustabdymas: `docker compose down`. PostgreSQL duomenys išlieka Docker tome; jo trinti nereikia. `setup` paslauga pritaiko [accounts.sql](database/accounts.sql) ir jau anksčiau sukurtai vietinei bazei.
+Sustabdymas: `docker compose down`. PostgreSQL duomenys išlieka Docker tome. `setup` paslauga esamai bazei pritaiko [darbo laiko taisyklę](database/working_hours.sql) ir [paskyrų nustatymus](database/accounts.sql). Jei senoje bazėje darbo laikas įrašytas su sekundėmis, prieš atnaujinant reikia nurodyti norimą valandą ir minutę.
 
 ## Ką galima patikrinti
 
@@ -86,7 +86,7 @@ Rinkinyje yra 31 testas. 20 vienetinių testų tikrina rezervavimo taisykles ir 
 | Naujo gyventojo vardo, prisijungimo vardo ir slaptažodžio taisyklės | [ResidentRegistrationRules](src/main/java/ResidentRegistrationRules.java) |
 | Rolės ir bendrabučio prieiga | [WebServer](src/main/java/WebServer.java) |
 | Rezervacijos sukūrimas ir taisyklės | [WebServer.handleReservationCreation](src/main/java/WebServer.java#L138) → [ReservationService.createReservation](src/main/java/ReservationService.java#L20) → [PostgresReservationRepository.save](src/main/java/PostgresReservationRepository.java#L39) |
-| Pradžios laiko žingsnis ir rezervacijos pabaiga | [ReservationSettings.matchesStartStep](src/main/java/ReservationSettings.java#L33) tikrina, ar pradžia atitinka žingsnį. [ReservationSettings.calculateEndTime](src/main/java/ReservationSettings.java#L39) prie pradžios prideda bendrabučio rezervacijos trukmę. |
+| Pradžios laiko žingsnis ir rezervacijos pabaiga | [ReservationSettings.matchesStartStep](src/main/java/ReservationSettings.java#L33) tikrina, ar pradžia atitinka žingsnį. [ReservationSettings.calculateEndTime](src/main/java/ReservationSettings.java#L38) prie pradžios prideda bendrabučio rezervacijos trukmę. |
 | Laisvi laikai, savos rezervacijos, atšaukimas | [ReservationService.getAvailableStartTimes](src/main/java/ReservationService.java#L116), `getUpcomingReservationsForUser`, `cancelReservation` |
 | Atskiri bendrabučio nustatymai | [PostgresReservationSettingsRepository](src/main/java/PostgresReservationSettingsRepository.java#L19) |
 | DB lentelės ir paskyros | [init.sql](database/init.sql), [accounts.sql](database/accounts.sql) |

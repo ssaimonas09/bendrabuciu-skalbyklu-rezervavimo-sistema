@@ -10,6 +10,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./database/working_hours.sql:/docker-entrypoint-initdb.d/working_hours.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U laundry -d laundry"]
       interval: 3s
@@ -41,7 +42,8 @@ services:
       PGPASSWORD: local_development_only
     volumes:
       - ./database/accounts.sql:/accounts.sql:ro
-    command: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "db", "-U", "laundry", "-d", "laundry", "-f", "/accounts.sql"]
+      - ./database/working_hours.sql:/working_hours.sql:ro
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "db", "-U", "laundry", "-d", "laundry", "-f", "/working_hours.sql", "-f", "/accounts.sql"]
 
 volumes:
   postgres_data:
