@@ -1,3 +1,4 @@
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -41,15 +42,14 @@ public final class ReservationSettings {
 
     public List<LocalTime> possibleStartTimes() {
         List<LocalTime> times = new ArrayList<>();
-        if (durationMinutes < MIN_DURATION_MINUTES || durationMinutes > MAX_DURATION_MINUTES) {
+        long workingMinutes = Duration.between(openingTime, closingTime).toMinutes();
+        if (durationMinutes < MIN_DURATION_MINUTES
+                || durationMinutes > MAX_DURATION_MINUTES
+                || durationMinutes > workingMinutes) {
             return times;
         }
 
         LocalTime lastStart = closingTime.minusMinutes(durationMinutes);
-        if (lastStart.isAfter(closingTime)) {
-            return times;
-        }
-
         LocalTime start = openingTime;
         while (!start.isAfter(lastStart)) {
             if (matchesStartStep(start)) {
