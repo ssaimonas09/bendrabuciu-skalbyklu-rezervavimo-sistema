@@ -71,11 +71,11 @@ public class PageRenderer {
                 .append("<p>Paskyra kuriama tik šiame bendrabutyje.</p>")
                 .append("<form method='post' action='/admin/residents'>")
                 .append("<label>Vardas <input name='name' maxlength='%d' required></label>"
-                        .formatted(Account.MAX_NAME_LENGTH))
+                        .formatted(ResidentRegistrationRules.MAX_NAME_LENGTH))
                 .append("<label>Prisijungimo vardas <input name='login' pattern='%s' required></label>"
-                        .formatted(Account.LOGIN_PATTERN))
+                        .formatted(ResidentRegistrationRules.LOGIN_PATTERN))
                 .append("<label>Slaptažodis <input name='password' type='password' minlength='%d' required></label>"
-                        .formatted(Account.MIN_PASSWORD_LENGTH))
+                        .formatted(ResidentRegistrationRules.MIN_PASSWORD_LENGTH))
                 .append("<button>Sukurti paskyrą</button></form></section>");
         return body.toString();
     }

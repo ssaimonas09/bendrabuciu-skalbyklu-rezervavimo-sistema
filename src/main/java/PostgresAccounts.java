@@ -38,18 +38,7 @@ public class PostgresAccounts {
     public void createResidentAccount(int dormitoryId, String name, String login, String password) {
         name = name.trim();
         login = login.trim();
-        if (name.isBlank() || name.length() > Account.MAX_NAME_LENGTH) {
-            throw new IllegalArgumentException("Įveskite gyventojo vardą. Jį gali sudaryti iki %d simbolių."
-                    .formatted(Account.MAX_NAME_LENGTH));
-        }
-        if (!login.matches(Account.LOGIN_PATTERN)) {
-            throw new IllegalArgumentException("Netinkamas prisijungimo vardas. Įveskite %d–%d simbolių. "
-                    .formatted(Account.MIN_LOGIN_LENGTH, Account.MAX_LOGIN_LENGTH)
-                    + "Tinka raidės (A–Z, a–z), skaitmenys ir pabraukimo ženklas (_).");
-        }
-        if (password.length() < Account.MIN_PASSWORD_LENGTH) {
-            throw new IllegalArgumentException("Įveskite bent %d simbolių slaptažodį.".formatted(Account.MIN_PASSWORD_LENGTH));
-        }
+        ResidentRegistrationRules.validate(name, login, password);
 
         String sql = "INSERT INTO users (dormitory_id, id, name, login, password_hash, role) "
                 + "VALUES (?, nextval('user_id_seq'), ?, ?, crypt(?, gen_salt('bf')), "

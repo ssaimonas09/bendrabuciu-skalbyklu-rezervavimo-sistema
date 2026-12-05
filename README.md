@@ -83,6 +83,7 @@ Rinkinyje yra 31 testas. 20 vienetinių testų tikrina rezervavimo taisykles ir 
 | HTML formos, sąrašai ir pranešimai | [PageRenderer](src/main/java/PageRenderer.java) |
 | HTTP maršrutai | [WebServer.routeAuthenticatedRequest](src/main/java/WebServer.java#L95) |
 | Prisijungimas, slapukas ir atsijungimas | [HttpAuthentication](src/main/java/HttpAuthentication.java), [PostgresAccounts](src/main/java/PostgresAccounts.java) |
+| Naujo gyventojo vardo, prisijungimo vardo ir slaptažodžio taisyklės | [ResidentRegistrationRules](src/main/java/ResidentRegistrationRules.java) |
 | Rolės ir bendrabučio prieiga | [WebServer](src/main/java/WebServer.java) |
 | Rezervacijos sukūrimas ir taisyklės | [WebServer.handleReservationCreation](src/main/java/WebServer.java#L138) → [ReservationService.createReservation](src/main/java/ReservationService.java#L20) → [PostgresReservationRepository.save](src/main/java/PostgresReservationRepository.java#L39) |
 | Laisvi laikai, savos rezervacijos, atšaukimas | [ReservationService.getAvailableStartTimes](src/main/java/ReservationService.java#L119), `getUpcomingReservationsForUser`, `cancelReservation` |
