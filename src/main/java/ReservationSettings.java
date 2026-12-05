@@ -30,7 +30,7 @@ public final class ReservationSettings {
         return closingTime;
     }
 
-    public boolean isAllowedStartTime(LocalTime start) {
+    public boolean matchesStartStep(LocalTime start) {
         int minutesSinceMidnight = start.getHour() * 60 + start.getMinute();
         return minutesSinceMidnight % START_STEP_MINUTES == 0
                 && start.getSecond() == 0 && start.getNano() == 0;
@@ -46,7 +46,7 @@ public final class ReservationSettings {
         int lastStartMinute = closingTime.toSecondOfDay() / 60 - durationMinutes;
         for (int minute = openingMinute; minute <= lastStartMinute; minute++) {
             LocalTime start = LocalTime.MIDNIGHT.plusMinutes(minute);
-            if (!start.isBefore(openingTime) && isAllowedStartTime(start)) {
+            if (!start.isBefore(openingTime) && matchesStartStep(start)) {
                 times.add(start);
             }
         }

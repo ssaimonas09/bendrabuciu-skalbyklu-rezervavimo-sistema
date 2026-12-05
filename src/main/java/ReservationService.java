@@ -35,7 +35,7 @@ public class ReservationService {
             );
         }
 
-        if (!settings.isAllowedStartTime(startTime.toLocalTime())) {
+        if (!settings.matchesStartStep(startTime.toLocalTime())) {
             throw new IllegalArgumentException("Rezervaciją galima pradėti kas " + ReservationSettings.START_STEP_MINUTES + " min.");
         }
 
