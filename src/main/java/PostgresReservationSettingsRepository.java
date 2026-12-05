@@ -37,7 +37,7 @@ public class PostgresReservationSettingsRepository implements ReservationSetting
     }
 
     public void updateReservationDuration(int dormitoryId, int minutes) {
-        if (minutes < ReservationSettings.MIN_DURATION_MINUTES || minutes > ReservationSettings.MAX_DURATION_MINUTES) {
+        if (!ReservationSettings.isAllowedDuration(minutes)) {
             throw new IllegalArgumentException("Trukmė turi būti nuo %d iki %d min.".formatted(
                     ReservationSettings.MIN_DURATION_MINUTES, ReservationSettings.MAX_DURATION_MINUTES));
         }

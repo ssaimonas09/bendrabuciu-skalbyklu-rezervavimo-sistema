@@ -7,7 +7,7 @@ import java.util.List;
 public final class ReservationSettings {
     static final int START_STEP_MINUTES = 30;
     static final int MIN_DURATION_MINUTES = 1;
-    static final int MAX_DURATION_MINUTES = 960;
+    static final int MAX_DURATION_MINUTES = 120;
 
     private final int durationMinutes;
     private final LocalTime openingTime;
@@ -37,15 +37,17 @@ public final class ReservationSettings {
     }
 
     public LocalDateTime calculateEndTime(LocalDateTime start) {
+        if (!isAllowedDuration(durationMinutes)) {
+            throw new IllegalArgumentException("Administratorius gali nustatyti rezervacijos trukmę nuo %d iki %d min."
+                    .formatted(MIN_DURATION_MINUTES, MAX_DURATION_MINUTES));
+        }
         return start.plusMinutes(durationMinutes);
     }
 
     public List<LocalTime> possibleStartTimes() {
         List<LocalTime> times = new ArrayList<>();
         long workingMinutes = Duration.between(openingTime, closingTime).toMinutes();
-        if (durationMinutes < MIN_DURATION_MINUTES
-                || durationMinutes > MAX_DURATION_MINUTES
-                || durationMinutes > workingMinutes) {
+        if (!isAllowedDuration(durationMinutes) || durationMinutes > workingMinutes) {
             return times;
         }
 
@@ -58,5 +60,9 @@ public final class ReservationSettings {
             start = start.plusMinutes(1);
         }
         return times;
+    }
+
+    static boolean isAllowedDuration(int minutes) {
+        return minutes >= MIN_DURATION_MINUTES && minutes <= MAX_DURATION_MINUTES;
     }
 }
