@@ -39,7 +39,7 @@ public class ReservationService {
         boolean hasSecondsOrNanos = startTime.getSecond() != 0 || startTime.getNano() != 0;
 
         if (invalidStartMinute || hasSecondsOrNanos) {
-            throw new IllegalArgumentException("Rezervaciją galima pradėti kas pusvalandį, pavyzdžiui, 15:00 arba 15:30.");
+            throw new IllegalArgumentException("Rezervaciją galima pradėti kas " + ReservationSettings.START_STEP_MINUTES + " min.");
         }
 
         LocalDateTime openingTime = startTime.toLocalDate().atTime(settings.getOpeningTime());

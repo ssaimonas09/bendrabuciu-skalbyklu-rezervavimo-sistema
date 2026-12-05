@@ -38,15 +38,17 @@ public class PostgresAccounts {
     public void createResidentAccount(int dormitoryId, String name, String login, String password) {
         name = name.trim();
         login = login.trim();
-        if (name.isBlank() || name.length() > 100) {
-            throw new IllegalArgumentException("Įveskite gyventojo vardą. Jį gali sudaryti iki 100 simbolių.");
+        if (name.isBlank() || name.length() > Account.MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("Įveskite gyventojo vardą. Jį gali sudaryti iki %d simbolių."
+                    .formatted(Account.MAX_NAME_LENGTH));
         }
-        if (!login.matches("[a-zA-Z0-9_]{3,30}")) {
-            throw new IllegalArgumentException("Netinkamas prisijungimo vardas. "
-                    + "Įveskite 3–30 simbolių. Tinka raidės (A–Z, a–z), skaitmenys ir pabraukimo ženklas (_).");
+        if (!login.matches(Account.LOGIN_PATTERN)) {
+            throw new IllegalArgumentException("Netinkamas prisijungimo vardas. Įveskite %d–%d simbolių. "
+                    .formatted(Account.MIN_LOGIN_LENGTH, Account.MAX_LOGIN_LENGTH)
+                    + "Tinka raidės (A–Z, a–z), skaitmenys ir pabraukimo ženklas (_).");
         }
-        if (password.length() < 8) {
-            throw new IllegalArgumentException("Įveskite bent 8 simbolių slaptažodį.");
+        if (password.length() < Account.MIN_PASSWORD_LENGTH) {
+            throw new IllegalArgumentException("Įveskite bent %d simbolių slaptažodį.".formatted(Account.MIN_PASSWORD_LENGTH));
         }
 
         String sql = "INSERT INTO users (dormitory_id, id, name, login, password_hash, role) "

@@ -113,9 +113,11 @@ public class WebServerIntegrationTest {
         }
 
         @Test
-        void rejectsDurationAboveMaximum() throws Exception {
-            assertEquals(400, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, 961));
-            assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
+        void acceptsMaximumDurationAndRejectsOneMinuteMore() throws Exception {
+            int maximum = ReservationSettings.MAX_DURATION_MINUTES;
+            assertEquals(200, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, maximum));
+            assertEquals(400, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, maximum + 1));
+            assertEquals(maximum, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
         }
 
         @Test
@@ -156,9 +158,9 @@ public class WebServerIntegrationTest {
         assertEquals(400, invalidClockTime.statusCode());
         assertTrue(invalidClockTime.body().contains("Netinkamas laikas."));
 
-        HttpResponse<String> outsideHalfHourStep = postForm("/reservations", cookie, formWithTime(form, "13:33"));
-        assertEquals(400, outsideHalfHourStep.statusCode());
-        assertTrue(outsideHalfHourStep.body().contains("Rezervaciją galima pradėti kas pusvalandį"));
+        HttpResponse<String> outsideStartStep = postForm("/reservations", cookie, formWithTime(form, "13:33"));
+        assertEquals(400, outsideStartStep.statusCode());
+        assertTrue(outsideStartStep.body().contains("kas " + ReservationSettings.START_STEP_MINUTES + " min."));
     }
 
     @Test

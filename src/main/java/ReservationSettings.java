@@ -4,6 +4,8 @@ import java.util.List;
 
 public final class ReservationSettings {
     static final int START_STEP_MINUTES = 30;
+    static final int MIN_DURATION_MINUTES = 1;
+    static final int MAX_DURATION_MINUTES = 960;
 
     private final int durationMinutes;
     private final LocalTime openingTime;

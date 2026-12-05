@@ -25,7 +25,7 @@ Paleidimas patikrintas su Docker Desktop 4.99.0 ir Docker Compose 5.7.0. Kontein
 
 Abiejuose bendrabučiuose iš pradžių yra mašinos Nr. 2 ir 3. Naują gyventojo paskyrą savo bendrabutyje sukuria administratorius. Norėdami pakeisti paskyrą, paspauskite **Atsijungti** ir prisijunkite kitu vardu tame pačiame lange. Demonstraciniai slaptažodžiai ir `127.0.0.1` prievadai skirti vietiniam naudojimui.
 
-Laikai įvedami Lietuvos laiku (`Europe/Vilnius`). Pasirinkus datą, pradžios laikas pasirenkamas iš vieno sąrašo. Forma naudoja gyventojo bendrabučio darbo valandas ir rezervacijos trukmę iš PostgreSQL. Ji siūlo laikus kas 30 minučių, kad skalbimas baigtųsi iki uždarymo. Kurie iš šių laikų laisvi pasirinktą dieną, rodo skiltis „Laisvi laikai“. Pradinis abiejų bendrabučių darbo laikas yra 07:00–23:00. Administratorius gali pasirinkti 1–960 minučių trukmę.
+Laikai įvedami Lietuvos laiku (`Europe/Vilnius`). Pasirinkus datą, pradžios laikas pasirenkamas iš vieno sąrašo. Forma naudoja gyventojo bendrabučio darbo valandas ir rezervacijos trukmę iš PostgreSQL. Ji siūlo laikus kas 30 minučių, kad skalbimas baigtųsi iki uždarymo. Kurie iš šių laikų laisvi pasirinktą dieną, rodo skiltis „Laisvi laikai“. Pradinis abiejų bendrabučių darbo laikas yra 07:00–23:00. Administratorius gali pasirinkti 1–960 minučių trukmę. Formos ir serverio ribos apibrėžtos [`ReservationSettings` klasėje](src/main/java/ReservationSettings.java).
 
 Sustabdymas: `docker compose down`. PostgreSQL duomenys išlieka Docker tome; jo trinti nereikia. `setup` paslauga pritaiko [accounts.sql](database/accounts.sql) ir jau anksčiau sukurtai vietinei bazei.
 
@@ -46,7 +46,7 @@ Po Docker Desktop paleidimo projekto aplanke vykdykite:
 docker compose run --build --rm app mvn test
 ```
 
-Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L165) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L122).
+Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L167) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L124).
 
 2026-12-04 bandymams naudota atskira PostgreSQL bazė. Keitėsi A bendrabučio darbo valandos, o B visada dirbo 07:00–23:00.
 

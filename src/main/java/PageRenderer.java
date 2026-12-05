@@ -64,14 +64,18 @@ public class PageRenderer {
         StringBuilder body = new StringBuilder();
         body.append("<section><h2>Rezervacijos trukmė</h2><p>Dabar: ")
                 .append(duration).append(" min.</p><form method='post' action='/admin/settings'>")
-                .append("<label>Nauja trukmė (min.) <input name='minutes' type='number' min='1' max='960' required></label>")
+                .append("<label>Nauja trukmė (min.) <input name='minutes' type='number' min='%d' max='%d' required></label>"
+                        .formatted(ReservationSettings.MIN_DURATION_MINUTES, ReservationSettings.MAX_DURATION_MINUTES))
                 .append("<button>Išsaugoti</button></form></section>");
         body.append("<section><h2>Naujas gyventojas</h2>")
                 .append("<p>Paskyra kuriama tik šiame bendrabutyje.</p>")
                 .append("<form method='post' action='/admin/residents'>")
-                .append("<label>Vardas <input name='name' maxlength='100' required></label>")
-                .append("<label>Prisijungimo vardas <input name='login' pattern='[a-zA-Z0-9_]{3,30}' required></label>")
-                .append("<label>Slaptažodis <input name='password' type='password' minlength='8' required></label>")
+                .append("<label>Vardas <input name='name' maxlength='%d' required></label>"
+                        .formatted(Account.MAX_NAME_LENGTH))
+                .append("<label>Prisijungimo vardas <input name='login' pattern='%s' required></label>"
+                        .formatted(Account.LOGIN_PATTERN))
+                .append("<label>Slaptažodis <input name='password' type='password' minlength='%d' required></label>"
+                        .formatted(Account.MIN_PASSWORD_LENGTH))
                 .append("<button>Sukurti paskyrą</button></form></section>");
         return body.toString();
     }
