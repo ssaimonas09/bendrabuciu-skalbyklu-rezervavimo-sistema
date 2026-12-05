@@ -27,7 +27,7 @@ public class ReservationService {
         }
 
         ReservationSettings settings = settingsSource.findForDormitory(user.getDormitoryId());
-        LocalDateTime endTime = startTime.plusMinutes(settings.getDurationMinutes());
+        LocalDateTime endTime = settings.calculateEndTime(startTime);
 
         if (!startTime.isAfter(LocalDateTime.now(clock))) {
             throw new IllegalArgumentException(
@@ -35,10 +35,7 @@ public class ReservationService {
             );
         }
 
-        boolean invalidStartMinute = startTime.getMinute() % ReservationSettings.START_STEP_MINUTES != 0;
-        boolean hasSecondsOrNanos = startTime.getSecond() != 0 || startTime.getNano() != 0;
-
-        if (invalidStartMinute || hasSecondsOrNanos) {
+        if (!settings.isAllowedStartTime(startTime.toLocalTime())) {
             throw new IllegalArgumentException("Rezervaciją galima pradėti kas " + ReservationSettings.START_STEP_MINUTES + " min.");
         }
 
@@ -134,7 +131,7 @@ public class ReservationService {
                 continue;
             }
 
-            LocalDateTime end = start.plusMinutes(settings.getDurationMinutes());
+            LocalDateTime end = settings.calculateEndTime(start);
             boolean hasConflict = hasMachineConflict(reservations, machine.getId(), start, end)
                     || hasUserConflict(reservations, user.getId(), start, end);
             if (!hasConflict) {

@@ -1,3 +1,4 @@
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,12 +30,23 @@ public final class ReservationSettings {
         return closingTime;
     }
 
+    public boolean isAllowedStartTime(LocalTime start) {
+        int minutesSinceMidnight = start.getHour() * 60 + start.getMinute();
+        return minutesSinceMidnight % START_STEP_MINUTES == 0
+                && start.getSecond() == 0 && start.getNano() == 0;
+    }
+
+    public LocalDateTime calculateEndTime(LocalDateTime start) {
+        return start.plusMinutes(durationMinutes);
+    }
+
     public List<LocalTime> possibleStartTimes() {
         List<LocalTime> times = new ArrayList<>();
-        int closingMinute = closingTime.getHour() * 60 + closingTime.getMinute();
-        for (int minute = 0; minute + durationMinutes <= closingMinute; minute += START_STEP_MINUTES) {
+        int openingMinute = openingTime.toSecondOfDay() / 60;
+        int lastStartMinute = closingTime.toSecondOfDay() / 60 - durationMinutes;
+        for (int minute = openingMinute; minute <= lastStartMinute; minute++) {
             LocalTime start = LocalTime.MIDNIGHT.plusMinutes(minute);
-            if (!start.isBefore(openingTime)) {
+            if (!start.isBefore(openingTime) && isAllowedStartTime(start)) {
                 times.add(start);
             }
         }
