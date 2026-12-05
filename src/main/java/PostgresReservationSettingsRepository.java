@@ -6,20 +6,20 @@ import java.sql.SQLException;
 
 public class PostgresReservationSettingsRepository implements ReservationSettingsSource {
     private final String url;
-    private final String username;
-    private final String password;
+    private final String dbUser;
+    private final String dbPassword;
 
-    public PostgresReservationSettingsRepository(String url, String username, String password) {
+    public PostgresReservationSettingsRepository(String url, String dbUser, String dbPassword) {
         this.url = url;
-        this.username = username;
-        this.password = password;
+        this.dbUser = dbUser;
+        this.dbPassword = dbPassword;
     }
 
     @Override
     public ReservationSettings findForDormitory(int dormitoryId) {
         String sql = "SELECT reservation_minutes, opens_at, closes_at "
                 + "FROM dormitories WHERE id = ?";
-        try (Connection connection = DriverManager.getConnection(url, username, password);
+        try (Connection connection = DriverManager.getConnection(url, dbUser, dbPassword);
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, dormitoryId);
             try (ResultSet result = statement.executeQuery()) {
@@ -40,7 +40,7 @@ public class PostgresReservationSettingsRepository implements ReservationSetting
         if (minutes < 1 || minutes > 960) {
             throw new IllegalArgumentException("Trukme turi buti nuo 1 iki 960 minuciu.");
         }
-        try (Connection connection = DriverManager.getConnection(url, username, password);
+        try (Connection connection = DriverManager.getConnection(url, dbUser, dbPassword);
              PreparedStatement statement = connection.prepareStatement(
                      "UPDATE dormitories SET reservation_minutes = ? WHERE id = ?")) {
             statement.setInt(1, minutes);

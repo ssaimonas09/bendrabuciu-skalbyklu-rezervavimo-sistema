@@ -22,16 +22,32 @@ public class SessionManager {
         if (token == null) return null;
         Session session = sessions.get(token);
         if (session == null) return null;
-        if (Instant.now().isAfter(session.expiresAt())) {
+        if (Instant.now().isAfter(session.getExpirationTime())) {
             sessions.remove(token);
             return null;
         }
-        return session.account();
+        return session.getAccount();
     }
 
     public void remove(String token) {
         if (token != null) sessions.remove(token);
     }
 
-    private record Session(Account account, Instant expiresAt) { }
+    private static final class Session {
+        private final Account account;
+        private final Instant expirationTime;
+
+        private Session(Account account, Instant expirationTime) {
+            this.account = account;
+            this.expirationTime = expirationTime;
+        }
+
+        private Account getAccount() {
+            return account;
+        }
+
+        private Instant getExpirationTime() {
+            return expirationTime;
+        }
+    }
 }

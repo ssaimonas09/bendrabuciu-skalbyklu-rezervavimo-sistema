@@ -9,17 +9,17 @@ import java.util.List;
 
 public class PostgresReservationRepository implements ReservationStore {
     private final String url;
-    private final String username;
-    private final String password;
+    private final String dbUser;
+    private final String dbPassword;
 
-    public PostgresReservationRepository(String url, String username, String password) {
+    public PostgresReservationRepository(String url, String dbUser, String dbPassword) {
         this.url = url;
-        this.username = username;
-        this.password = password;
+        this.dbUser = dbUser;
+        this.dbPassword = dbPassword;
     }
 
     private Connection connect() throws SQLException {
-        return DriverManager.getConnection(url, username, password);
+        return DriverManager.getConnection(url, dbUser, dbPassword);
     }
 
     @Override

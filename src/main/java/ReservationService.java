@@ -27,7 +27,7 @@ public class ReservationService {
         }
 
         ReservationSettings settings = settingsSource.findForDormitory(user.getDormitoryId());
-        LocalDateTime endTime = startTime.plusMinutes(settings.durationMinutes());
+        LocalDateTime endTime = startTime.plusMinutes(settings.getDurationMinutes());
 
         if (!startTime.isAfter(LocalDateTime.now(clock))) {
             throw new IllegalArgumentException(
@@ -42,8 +42,8 @@ public class ReservationService {
             throw new IllegalArgumentException("Rezervaciją galima pradėti kas pusvalandį, pavyzdžiui, 15:00 arba 15:30.");
         }
 
-        LocalDateTime openingTime = startTime.toLocalDate().atTime(settings.opensAt());
-        LocalDateTime closingTime = startTime.toLocalDate().atTime(settings.closesAt());
+        LocalDateTime openingTime = startTime.toLocalDate().atTime(settings.getOpeningTime());
+        LocalDateTime closingTime = startTime.toLocalDate().atTime(settings.getClosingTime());
 
         if (startTime.isBefore(openingTime) || endTime.isAfter(closingTime)) {
             throw new IllegalArgumentException(
@@ -134,7 +134,7 @@ public class ReservationService {
                 continue;
             }
 
-            LocalDateTime end = start.plusMinutes(settings.durationMinutes());
+            LocalDateTime end = start.plusMinutes(settings.getDurationMinutes());
             boolean hasConflict = hasMachineConflict(reservations, machine.getId(), start, end)
                     || hasUserConflict(reservations, user.getId(), start, end);
             if (!hasConflict) {

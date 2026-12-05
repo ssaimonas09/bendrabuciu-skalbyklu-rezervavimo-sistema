@@ -10,7 +10,7 @@ Galutinė III kursinio darbo dalis. Sistema aptarnauja du bendrabučius: gyvento
 
 ## Paleidimas
 
-Reikia veikiančio Docker Desktop su Docker Compose. Java, Maven ir PostgreSQL atskirai įdiegti nereikia. Vietiniai prievadai 8080 (svetainė) ir 5433 (DB) turi būti laisvi: prieš paleidimą sustabdykite kitą juos naudojančią programą arba ankstesnę projekto versiją.
+Paleidimas patikrintas su Docker Desktop 4.99.0 ir Docker Compose 5.7.0. Konteineriuose naudojami Java 21, Maven 3.9.9 ir PostgreSQL 17. Prieš paleidimą įjunkite Docker Desktop ir įsitikinkite, kad vietiniai prievadai 8080 (svetainė) ir 5433 (DB) laisvi.
 
 1. Atsidarykite terminalą projekto aplanke.
 2. Paleiskite vieną komandą: `docker compose up --build -d`.
@@ -46,7 +46,7 @@ Po Docker Desktop paleidimo projekto aplanke vykdykite:
 docker compose run --build --rm app mvn test
 ```
 
-Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L164) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L121).
+Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L165) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L122).
 
 2026-12-04 bandymams naudota atskira PostgreSQL bazė. Keitėsi A bendrabučio darbo valandos, o B visada dirbo 07:00–23:00.
 

@@ -31,7 +31,7 @@ public class PostgresAccounts {
                 return new Account(user, result.getString("role"));
             }
         } catch (SQLException exception) {
-            throw new IllegalStateException("Nepavyko patikrinti prisijungimo.", exception);
+            throw new IllegalStateException("Dėl duomenų bazės klaidos nepavyko patikrinti prisijungimo duomenų.", exception);
         }
     }
 
@@ -39,13 +39,14 @@ public class PostgresAccounts {
         name = name.trim();
         login = login.trim();
         if (name.isBlank() || name.length() > 100) {
-            throw new IllegalArgumentException("Iveskite gyventojo varda (iki 100 simboliu).");
+            throw new IllegalArgumentException("Įveskite gyventojo vardą. Jį gali sudaryti iki 100 simbolių.");
         }
         if (!login.matches("[a-zA-Z0-9_]{3,30}")) {
-            throw new IllegalArgumentException("Prisijungimo vardas: 3-30 raidziu, skaiciu ar _.");
+            throw new IllegalArgumentException("Netinkamas prisijungimo vardas. "
+                    + "Įveskite 3–30 simbolių. Tinka raidės (A–Z, a–z), skaitmenys ir pabraukimo ženklas (_).");
         }
         if (password.length() < 8) {
-            throw new IllegalArgumentException("Slaptazodis turi tureti bent 8 simbolius.");
+            throw new IllegalArgumentException("Įveskite bent 8 simbolių slaptažodį.");
         }
 
         String sql = "INSERT INTO users (dormitory_id, id, name, login, password_hash, role) "
@@ -60,9 +61,9 @@ public class PostgresAccounts {
             statement.executeUpdate();
         } catch (SQLException exception) {
             if ("23505".equals(exception.getSQLState())) {
-                throw new IllegalArgumentException("Prisijungimo vardas jau naudojamas.");
+                throw new IllegalArgumentException("Šis prisijungimo vardas jau naudojamas. Pasirinkite kitą.");
             }
-            throw new IllegalStateException("Nepavyko sukurti gyventojo paskyros.", exception);
+            throw new IllegalStateException("Dėl duomenų bazės klaidos nepavyko sukurti gyventojo paskyros.", exception);
         }
     }
 }

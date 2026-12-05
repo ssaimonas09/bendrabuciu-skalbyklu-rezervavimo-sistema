@@ -131,7 +131,7 @@ public class WebServer {
         if (!requireOwnDormitory(exchange, account, query)) return;
         WashingMachine machine = findMachineInOwnDormitory(account, query.requireField("machineId"));
         LocalDate date = query.parseDate();
-        List<LocalDateTime> times = service.getAvailableStartTimes(account.user(), machine, date);
+        List<LocalDateTime> times = service.getAvailableStartTimes(account.getUser(), machine, date);
         sendHomePage(exchange, account, pages.renderAvailability(machine, date, times));
     }
 
@@ -141,7 +141,7 @@ public class WebServer {
         if (!requireOwnDormitory(exchange, account, form)) return;
         WashingMachine machine = findMachineInOwnDormitory(account, form.requireField("machineId"));
         LocalDateTime start = form.parseReservationStart();
-        Reservation created = service.createReservation(account.user(), machine, start);
+        Reservation created = service.createReservation(account.getUser(), machine, start);
         sendHomePage(exchange, account, pages.renderMessage("Sukurta rezervacija Nr. " + created.getId() + "."));
     }
 
@@ -149,7 +149,7 @@ public class WebServer {
         if (!requireResident(exchange, account)) return;
         RequestFields form = RequestFields.fromForm(exchange);
         if (!requireOwnDormitory(exchange, account, form)) return;
-        service.cancelReservation(account.user(),
+        service.cancelReservation(account.getUser(),
                 Integer.parseInt(form.requireField("reservationId")));
         sendHomePage(exchange, account, pages.renderMessage("Rezervacija atšaukta."));
     }
@@ -158,7 +158,7 @@ public class WebServer {
         if (!requireAdmin(exchange, account)) return;
         RequestFields form = RequestFields.fromForm(exchange);
         if (!requireOwnDormitory(exchange, account, form)) return;
-        settings.updateReservationDuration(account.user().getDormitoryId(),
+        settings.updateReservationDuration(account.getUser().getDormitoryId(),
                 Integer.parseInt(form.requireField("minutes")));
         sendHomePage(exchange, account, pages.renderMessage("Trukmė pakeista."));
     }
@@ -168,7 +168,7 @@ public class WebServer {
         RequestFields form = RequestFields.fromForm(exchange);
         if (!requireOwnDormitory(exchange, account, form)) return;
         String login = form.requireField("login").trim();
-        accounts.createResidentAccount(account.user().getDormitoryId(),
+        accounts.createResidentAccount(account.getUser().getDormitoryId(),
                 form.requireField("name"), login, form.requireField("password"));
         sendHomePage(exchange, account, pages.renderMessage("Gyventojo paskyra sukurta: " + login + "."));
     }
@@ -177,8 +177,8 @@ public class WebServer {
         RequestFields query = RequestFields.fromQuery(exchange);
         if (!requireOwnDormitory(exchange, account, query)) return;
         List<Reservation> found = account.isAdmin()
-                ? reservations.findByDormitoryId(account.user().getDormitoryId())
-                : service.getUpcomingReservationsForUser(account.user());
+                ? reservations.findByDormitoryId(account.getUser().getDormitoryId())
+                : service.getUpcomingReservationsForUser(account.getUser());
         StringBuilder json = new StringBuilder("[");
         for (Reservation reservation : found) {
             if (json.length() > 1) json.append(',');
@@ -195,7 +195,7 @@ public class WebServer {
         RequestFields query = RequestFields.fromQuery(exchange);
         if (!requireOwnDormitory(exchange, account, query)) return;
         WashingMachine machine = findMachineInOwnDormitory(account, query.requireField("machineId"));
-        List<LocalDateTime> times = service.getAvailableStartTimes(account.user(),
+        List<LocalDateTime> times = service.getAvailableStartTimes(account.getUser(),
                 machine, query.parseDate());
         StringBuilder json = new StringBuilder("[");
         for (LocalDateTime time : times) {
@@ -211,11 +211,11 @@ public class WebServer {
 
     private void sendHomePage(HttpExchange exchange, Account account, String message, int status)
             throws IOException {
-        User user = account.user();
+        User user = account.getUser();
         ReservationSettings dormitorySettings = settings.findForDormitory(user.getDormitoryId());
         String html;
         if (account.isAdmin()) {
-            html = pages.renderAdminHome(account, message, dormitorySettings.durationMinutes());
+            html = pages.renderAdminHome(account, message, dormitorySettings.getDurationMinutes());
         } else {
             List<WashingMachine> machines = machineCatalog.findMachinesByDormitoryId(user.getDormitoryId());
             List<Reservation> upcomingReservations = service.getUpcomingReservationsForUser(user);
@@ -227,7 +227,7 @@ public class WebServer {
     private boolean requireOwnDormitory(HttpExchange exchange, Account account,
                                      RequestFields fields) throws IOException {
         String requested = fields.getOptionalField("dormitoryId");
-        if (requested != null && Integer.parseInt(requested) != account.user().getDormitoryId()) {
+        if (requested != null && Integer.parseInt(requested) != account.getUser().getDormitoryId()) {
             send(exchange, 403, "text/plain", "Kito bendrabučio duomenys nepasiekiami.");
             return false;
         }
@@ -243,14 +243,16 @@ public class WebServer {
     }
 
     private boolean requireAdmin(HttpExchange exchange, Account account) throws IOException {
-        if (account.isAdmin()) return true;
-        send(exchange, 403, "text/plain", "Reikia administratoriaus teisių.");
-        return false;
+        if (!account.isAdmin()) {
+            send(exchange, 403, "text/plain", "Reikia administratoriaus teisių.");
+            return false;
+        }
+        return true;
     }
 
     private WashingMachine findMachineInOwnDormitory(Account account, String machineId) {
         int id = Integer.parseInt(machineId);
-        for (WashingMachine machine : machineCatalog.findMachinesByDormitoryId(account.user().getDormitoryId())) {
+        for (WashingMachine machine : machineCatalog.findMachinesByDormitoryId(account.getUser().getDormitoryId())) {
             if (machine.getId() == id) {
                 return machine;
             }

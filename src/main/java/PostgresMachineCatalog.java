@@ -8,18 +8,18 @@ import java.util.List;
 
 public class PostgresMachineCatalog {
     private final String url;
-    private final String username;
-    private final String password;
+    private final String dbUser;
+    private final String dbPassword;
 
-    public PostgresMachineCatalog(String url, String username, String password) {
+    public PostgresMachineCatalog(String url, String dbUser, String dbPassword) {
         this.url = url;
-        this.username = username;
-        this.password = password;
+        this.dbUser = dbUser;
+        this.dbPassword = dbPassword;
     }
 
     public List<WashingMachine> findMachinesByDormitoryId(int dormitoryId) {
         List<WashingMachine> machines = new ArrayList<>();
-        try (Connection connection = DriverManager.getConnection(url, username, password);
+        try (Connection connection = DriverManager.getConnection(url, dbUser, dbPassword);
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT id, dormitory_id FROM washing_machines "
                              + "WHERE dormitory_id = ? ORDER BY id")) {

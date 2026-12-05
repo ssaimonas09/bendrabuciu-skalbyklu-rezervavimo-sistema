@@ -75,8 +75,9 @@ public class WebServerIntegrationTest {
 
     @Test
     void residentCanQueryOnlyOwnDormitory() throws Exception {
-        assertEquals(200, getApiResponse("/api/reservations?dormitoryId=1", STUDENT_CREDENTIALS).statusCode());
-        assertEquals(403, getApiResponse("/api/reservations?dormitoryId=2", STUDENT_CREDENTIALS).statusCode());
+        String reservationsPath = "/api/reservations?dormitoryId=";
+        assertEquals(200, getApiResponse(reservationsPath + DORMITORY_A_ID, STUDENT_CREDENTIALS).statusCode());
+        assertEquals(403, getApiResponse(reservationsPath + DORMITORY_B_ID, STUDENT_CREDENTIALS).statusCode());
 
         String otherDormitory = "/api/availability?machineId=" + MACHINE_ID
                 + "&date=" + bookingDate + "&dormitoryId=" + DORMITORY_B_ID;
@@ -98,8 +99,8 @@ public class WebServerIntegrationTest {
 
         @AfterEach
         void restoreOriginalDurations() {
-            if (originalA != null) settings.updateReservationDuration(DORMITORY_A_ID, originalA.durationMinutes());
-            if (originalB != null) settings.updateReservationDuration(DORMITORY_B_ID, originalB.durationMinutes());
+            if (originalA != null) settings.updateReservationDuration(DORMITORY_A_ID, originalA.getDurationMinutes());
+            if (originalB != null) settings.updateReservationDuration(DORMITORY_B_ID, originalB.getDurationMinutes());
         }
 
         @Test
@@ -107,21 +108,21 @@ public class WebServerIntegrationTest {
             assertEquals(403, changeDurationAs(STUDENT_CREDENTIALS, DORMITORY_A_ID, 90));
             assertEquals(403, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_B_ID, 90));
 
-            assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
-            assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).durationMinutes());
+            assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
+            assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).getDurationMinutes());
         }
 
         @Test
         void rejectsDurationAboveMaximum() throws Exception {
             assertEquals(400, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, 961));
-            assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
+            assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
         }
 
         @Test
         void durationChangeAffectsOnlyReservationsInOwnDormitory() throws Exception {
             assertEquals(200, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, 90));
-            assertEquals(90, settings.findForDormitory(DORMITORY_A_ID).durationMinutes());
-            assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).durationMinutes());
+            assertEquals(90, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
+            assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).getDurationMinutes());
 
             LocalDateTime start = firstCommonStart();
             Reservation bookingA = service.createReservation(studentA, machineA, start);

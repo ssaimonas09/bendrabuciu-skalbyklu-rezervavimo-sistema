@@ -50,7 +50,7 @@ public class PageRenderer {
     }
 
     private String renderAccountBar(Account account) {
-        User user = account.user();
+        User user = account.getUser();
         StringBuilder body = new StringBuilder("<div class='account-bar'><p><strong>")
                 .append(escapeHtml(user.getName())).append("</strong><br>Bendrabutis Nr. ")
                 .append(user.getDormitoryId()).append(", ")

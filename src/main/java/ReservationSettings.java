@@ -2,15 +2,37 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public record ReservationSettings(int durationMinutes, LocalTime opensAt, LocalTime closesAt) {
+public final class ReservationSettings {
     static final int START_STEP_MINUTES = 30;
+
+    private final int durationMinutes;
+    private final LocalTime openingTime;
+    private final LocalTime closingTime;
+
+    public ReservationSettings(int durationMinutes, LocalTime openingTime, LocalTime closingTime) {
+        this.durationMinutes = durationMinutes;
+        this.openingTime = openingTime;
+        this.closingTime = closingTime;
+    }
+
+    public int getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public LocalTime getOpeningTime() {
+        return openingTime;
+    }
+
+    public LocalTime getClosingTime() {
+        return closingTime;
+    }
 
     public List<LocalTime> possibleStartTimes() {
         List<LocalTime> times = new ArrayList<>();
-        int closingMinute = closesAt.getHour() * 60 + closesAt.getMinute();
+        int closingMinute = closingTime.getHour() * 60 + closingTime.getMinute();
         for (int minute = 0; minute + durationMinutes <= closingMinute; minute += START_STEP_MINUTES) {
             LocalTime start = LocalTime.MIDNIGHT.plusMinutes(minute);
-            if (!start.isBefore(opensAt)) {
+            if (!start.isBefore(openingTime)) {
                 times.add(start);
             }
         }

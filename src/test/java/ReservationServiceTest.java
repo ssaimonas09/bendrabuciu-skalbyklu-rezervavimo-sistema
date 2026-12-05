@@ -16,14 +16,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class ReservationServiceTest {
     private static final int DORMITORY_A_ID = 1;
     private static final int DORMITORY_B_ID = 2;
+    private static final int STUDENT_ID = 101;
+    private static final int NEIGHBOUR_ID = 102;
+    private static final int MACHINE_ID = 2;
+    private static final int SECOND_MACHINE_ID = 3;
     private static final LocalDate BOOKING_DATE = LocalDate.of(2030, 11, 20);
 
-    private final User studentA = new User(101, "Student A", DORMITORY_A_ID);
-    private final User neighbourA = new User(102, "Neighbour A", DORMITORY_A_ID);
-    private final User studentB = new User(101, "Student B", DORMITORY_B_ID);
-    private final WashingMachine machineA = new WashingMachine(2, DORMITORY_A_ID);
-    private final WashingMachine secondMachineA = new WashingMachine(3, DORMITORY_A_ID);
-    private final WashingMachine machineB = new WashingMachine(2, DORMITORY_B_ID);
+    private final User studentA = new User(STUDENT_ID, "Student A", DORMITORY_A_ID);
+    private final User neighbourA = new User(NEIGHBOUR_ID, "Neighbour A", DORMITORY_A_ID);
+    private final User studentB = new User(STUDENT_ID, "Student B", DORMITORY_B_ID);
+    private final WashingMachine machineA = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
+    private final WashingMachine secondMachineA = new WashingMachine(SECOND_MACHINE_ID, DORMITORY_A_ID);
+    private final WashingMachine machineB = new WashingMachine(MACHINE_ID, DORMITORY_B_ID);
     private final LocalDateTime start = BOOKING_DATE.atTime(15, 0);
 
     private final InMemoryReservationRepository repository = new InMemoryReservationRepository();
