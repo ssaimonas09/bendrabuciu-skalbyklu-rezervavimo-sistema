@@ -46,18 +46,17 @@ public final class ReservationSettings {
 
     public List<LocalTime> possibleStartTimes() {
         List<LocalTime> times = new ArrayList<>();
-        long workingMinutes = Duration.between(openingTime, closingTime).toMinutes();
-        if (!isAllowedDuration(durationMinutes) || durationMinutes > workingMinutes) {
+        if (!isAllowedDuration(durationMinutes)) {
             return times;
         }
 
-        LocalTime lastStart = closingTime.minusMinutes(durationMinutes);
-        LocalTime start = openingTime;
-        while (!start.isAfter(lastStart)) {
+        long workingMinutes = Duration.between(openingTime, closingTime).toMinutes();
+
+        for (int minute = 0; minute + durationMinutes <= workingMinutes; minute++) {
+            LocalTime start = openingTime.plusMinutes(minute);
             if (matchesStartStep(start)) {
                 times.add(start);
             }
-            start = start.plusMinutes(1);
         }
         return times;
     }
