@@ -154,13 +154,19 @@ public class WebServerIntegrationTest {
     }
 
     @Test
-    void bookingRejectsInvalidStartTimes() throws Exception {
+    void bookingRejectsInvalidClockTime() throws Exception {
         String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
         String form = "machineId=" + MACHINE_ID + "&date=" + bookingDate;
 
         HttpResponse<String> invalidClockTime = postForm("/reservations", cookie, formWithTime(form, "24:00"));
         assertEquals(400, invalidClockTime.statusCode());
         assertTrue(invalidClockTime.body().contains("Netinkamas laikas."));
+    }
+
+    @Test
+    void bookingRejectsStartOutsideAllowedStep() throws Exception {
+        String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
+        String form = "machineId=" + MACHINE_ID + "&date=" + bookingDate;
 
         HttpResponse<String> outsideStartStep = postForm("/reservations", cookie, formWithTime(form, "13:33"));
         assertEquals(400, outsideStartStep.statusCode());

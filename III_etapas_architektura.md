@@ -49,9 +49,9 @@ Rodyklės tarp Java klasių rodo, kuri klasė kviečia kitą. Sukurtą rezervaci
 
 **Kaip parenkami laikai.** `possibleStartTimes` grąžina tuščią sąrašą, jei trukmė nepatenka į 1–120 minučių ribas. Kitu atveju metodas apskaičiuoja darbo dienos trukmę minutėmis (`workingMinutes`). Ciklo skaitiklis `minute` rodo, kiek minučių praėjo nuo atidarymo. Ciklas tęsiasi, kol praėjusios minutės ir rezervacijos trukmė kartu neviršija darbo dienos trukmės. Į sąrašą įrašomi tik `matchesStartStep` patikrą atitinkantys laikai. Pavyzdžiui, dirbant 07:00–23:00 darbo diena trunka 960 min. Pradėjus 21:30, nuo atidarymo būna praėję 870 min., todėl 90 min. rezervacija baigiasi lygiai 23:00. Ar pasirinktu laiku mašina ir gyventojas laisvi, tikrina `ReservationService`.
 
-**Pakeitimo pavyzdys.** Norint leisti pradėti kas 15 minučių, `ReservationSettings.START_STEP_MINUTES` pakeisčiau iš 30 į 15. Tą pačią žingsnio patikrą naudoja formai sudaromas sąrašas ir `createReservation`. Teste pasirinkčiau laisvą mašiną būsimą dieną, kai skalbykla atidaryta nuo 07:00. Patikrinčiau, ar formoje siūloma 07:15 ir nuo jos pavyksta rezervuoti, o 07:10 serveris atmeta. [Laiko žingsnis](src/main/java/ReservationSettings.java#L8) · [Laiko pasirinkimas formoje](src/main/java/PageRenderer.java#L136) · [Pradžios laiko testas](src/test/java/WebServerIntegrationTest.java#L157)
+**Pakeitimo pavyzdys.** Norint leisti pradėti kas 15 minučių, `ReservationSettings.START_STEP_MINUTES` pakeisčiau iš 30 į 15. Tą pačią žingsnio patikrą naudoja formai sudaromas sąrašas ir `createReservation`. Teste pasirinkčiau laisvą mašiną būsimą dieną, kai skalbykla atidaryta nuo 07:00. Patikrinčiau, ar formoje siūloma 07:15 ir nuo jos pavyksta rezervuoti, o 07:10 serveris atmeta. [Laiko žingsnis](src/main/java/ReservationSettings.java#L8) · [Laiko pasirinkimas formoje](src/main/java/PageRenderer.java#L136) · [Pradžios žingsnio testas](src/test/java/WebServerIntegrationTest.java#L167)
 
-**II etapo testai.** Visi 19 scenarijų paleidžiami su galutine rezervavimo logika. Pavyzdžiui, galima baigti rezervaciją lygiai 23:00, o gyventojas negali perskaityti ar atšaukti kito gyventojo rezervacijos net tame pačiame bendrabutyje. [II etapo testai](src/test/java/ReservationServiceTest.java) [WebServerIntegrationTest.residentCanCheckAvailabilityBookAndCancel](src/test/java/WebServerIntegrationTest.java#L171) tikrina laisvų laikų peržiūrą, rezervacijos sukūrimą, perskaitymą, konflikto atmetimą ir atšaukimą per HTTP. Per gynimą šie testai paleidžiami kartu su kitais žemiau nurodyta komanda.
+**II etapo testai.** Visi 19 scenarijų paleidžiami su galutine rezervavimo logika. Pavyzdžiui, galima baigti rezervaciją lygiai 23:00, o gyventojas negali perskaityti ar atšaukti kito gyventojo rezervacijos net tame pačiame bendrabutyje. [II etapo testai](src/test/java/ReservationServiceTest.java) [WebServerIntegrationTest.residentCanCheckAvailabilityBookAndCancel](src/test/java/WebServerIntegrationTest.java#L177) tikrina laisvų laikų peržiūrą, rezervacijos sukūrimą, perskaitymą, konflikto atmetimą ir atšaukimą per HTTP. Per gynimą šie testai paleidžiami kartu su kitais žemiau nurodyta komanda.
 
 ## Pagrindinis kokybės atributas
 
@@ -81,15 +81,17 @@ Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
-2026-12-06, pridėjus testą, kuris patikrina, kad abu API adresai autentifikuoja užklausas nepriklausomai nuo naršyklės sesijos, su „PostgreSQL 17“ sėkmingai įvykdyti visi 32 testai (0 klaidų, 0 praleistų testų). [Pridėtas API testas](src/test/java/WebServerIntegrationTest.java#L228)
+2026-12-06, pridėjus testą, kuris patikrina, kad abu API adresai autentifikuoja užklausas nepriklausomai nuo naršyklės sesijos, su „PostgreSQL 17“ sėkmingai įvykdyti visi 32 testai (0 klaidų, 0 praleistų testų). [Pridėtas API testas](src/test/java/WebServerIntegrationTest.java#L234)
 
 Tą pačią dieną vienas PostgreSQL rezervacijų saugyklos testas išskaidytas į tris. Atskirai patikrinti išsaugotos rezervacijos duomenys, bendrabučių atskyrimas ir ištrynimas. Todėl rinkinio dydis padidėjo nuo 32 iki 34. Su „PostgreSQL 17“ praėjo visi 34 testai (0 klaidų, 0 praleistų testų). [Saugyklos testai](src/test/java/PostgresReservationRepositoryTest.java#L43)
 
 Atskyrus rezervacijų ir laisvų laikų API prieigos patikras, su „PostgreSQL 17“ praėjo visi 35 testai. Abu adresai A gyventojui grąžino 200 už jo bendrabučio duomenis ir 403 už B bendrabučio duomenis. [Rezervacijų testas](src/test/java/WebServerIntegrationTest.java#L77) · [Laisvų laikų testas](src/test/java/WebServerIntegrationTest.java#L84)
 
+Atskyrus rezervacijos pradžios laiko patikras, su „PostgreSQL 17“ praėjo visi 36 testai. Vienas testas tikrina, kad forma su `24:00` atmetama dėl netinkamo laiko, kitas – kad `13:33` neatitinka 30 min. žingsnio. [Netinkamos valandos testas](src/test/java/WebServerIntegrationTest.java#L157) · [Pradžios žingsnio testas](src/test/java/WebServerIntegrationTest.java#L167)
+
 ## SaaS veikimas ir paleidimas
 
-**Prisijungimas.** `HttpAuthentication.signIn` per `PostgresAccounts` patikrina slaptažodį. Jei prisijungti pavyksta, `SessionManager` sukuria sesiją, o naršyklė gauna `HttpOnly` slapuką. Sesija galioja iki 8 valandų. Atsijungus `signOut` ją panaikina. [Prisijungimo ir atsijungimo kodas](src/main/java/HttpAuthentication.java#L17) · [Atsijungimo testas](src/test/java/WebServerIntegrationTest.java#L212)
+**Prisijungimas.** `HttpAuthentication.signIn` per `PostgresAccounts` patikrina slaptažodį. Jei prisijungti pavyksta, `SessionManager` sukuria sesiją, o naršyklė gauna `HttpOnly` slapuką. Sesija galioja iki 8 valandų. Atsijungus `signOut` ją panaikina. [Prisijungimo ir atsijungimo kodas](src/main/java/HttpAuthentication.java#L17) · [Atsijungimo testas](src/test/java/WebServerIntegrationTest.java#L218)
 
 **Bendrabučių atskyrimas.** Serveris gauna bendrabučio ID iš patikrintos paskyros. A gyventojui paprašius B bendrabučio duomenų per API, `requireOwnDormitory` grąžina 403. Atšaukiant rezervaciją, `cancelReservation` jos ieško gyventojo bendrabutyje ir patikrina savininką bei pradžios laiką. Rankiniame bandyme A gyventojo bandymas atšaukti B rezervaciją grąžino 400, o B įrašas išliko. [Bendrabučio patikra](src/main/java/WebServer.java#L227) · [Atšaukimo taisyklė](src/main/java/ReservationService.java#L158) · [Skaitymo testas](src/test/java/ReservationServiceTest.java#L154) · [Atšaukimo testas](src/test/java/ReservationServiceTest.java#L163)
 
@@ -110,7 +112,7 @@ Tikimasi 303 po prisijungimo ir 400 po atšaukimo bandymo. B gyventojas atnaujin
 
 **API užklausa.** Gavęs užklausą, kurios kelias prasideda `/api/`, serveris perskaito `Authorization: Basic` antraštę ir per `PostgresAccounts` patikrina paskyrą PostgreSQL bazėje. Pavyzdžiui, `GET /api/reservations` pagal patikrintos gyventojo paskyros bendrabutį ir naudotojo ID atrenka jo būsimas rezervacijas ir grąžina JSON. Trūkstant antraštės arba pateikus neteisingą slaptažodį, serveris grąžina 401 net turint galiojantį HTML sesijos slapuką. Užklausai pakanka joje pateiktų prisijungimo duomenų ir bendros duomenų bazės, todėl ją gali aptarnauti ir naujas serverio procesas. [Paskyros nustatymas](src/main/java/HttpAuthentication.java#L37) · [JSON atsakymas](src/main/java/WebServer.java#L176)
 
-Integracinis testas į abu API adresus siunčia A gyventojo sesijos slapuką. Su vienu slapuku laukiamas 401, o pridėjus B gyventojo prisijungimo duomenis ir paprašius B duomenų – 200. [API autentifikavimo testas](src/test/java/WebServerIntegrationTest.java#L228)
+Integracinis testas į abu API adresus siunčia A gyventojo sesijos slapuką. Su vienu slapuku laukiamas 401, o pridėjus B gyventojo prisijungimo duomenis ir paprašius B duomenų – 200. [API autentifikavimo testas](src/test/java/WebServerIntegrationTest.java#L234)
 
 **API prisijungimo patikra**
 
