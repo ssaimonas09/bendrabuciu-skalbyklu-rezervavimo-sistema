@@ -35,7 +35,7 @@ Rodyklės tarp Java klasių rodo, kuri klasė kviečia kitą. Sukurtą rezervaci
 | --- | --- | --- |
 | HTML pateikimas | `PageRenderer` iš serverio perduotų duomenų sukuria formas, laisvų laikų ir rezervacijų sąrašus | [PageRenderer](src/main/java/PageRenderer.java), [page.html](src/main/resources/page.html) |
 | Formos nuskaitymas | Perskaito pateiktus laukus ir iš datos bei laiko sudaro rezervacijos pradžią | [RequestFields](src/main/java/RequestFields.java) |
-| HTTP prisijungimas | Tikrina prisijungimo duomenis, nustato paskyrą pagal slapuką arba API antraštę ir tvarko sesijos slapuką | [HttpAuthentication](src/main/java/HttpAuthentication.java) |
+| HTTP prisijungimas | HTML puslapiams nustato paskyrą pagal sesijos slapuką. Kiekvienai API užklausai tikrina jos `Basic` prisijungimo duomenis per `PostgresAccounts`. | [HttpAuthentication](src/main/java/HttpAuthentication.java) |
 | Sesijų valdymas | Sukuria, suranda ir panaikina atmintyje laikomas sesijas | [SessionManager](src/main/java/SessionManager.java) |
 | HTTP serveris | Pagal HTTP metodą ir adresą parenka veiksmą, tikrina prieigą, suranda bendrabučio mašiną ir kviečia rezervavimo modulį | [WebServer](src/main/java/WebServer.java), [findMachineInOwnDormitory](src/main/java/WebServer.java#L253), [handleReservationCreation](src/main/java/WebServer.java#L138) |
 | Rezervavimo modulis | Tikrina, ar pradžia ateityje, ar rezervacija telpa į darbo valandas ir ar gyventojas bei mašina laisvi. Išsaugo priimtą rezervaciją per saugyklą. | [ReservationService.createReservation](src/main/java/ReservationService.java#L20) |
@@ -49,7 +49,7 @@ Rodyklės tarp Java klasių rodo, kuri klasė kviečia kitą. Sukurtą rezervaci
 
 **Kaip parenkami laikai.** `possibleStartTimes` grąžina tuščią sąrašą, jei trukmė nepatenka į 1–120 minučių ribas. Kitu atveju metodas apskaičiuoja darbo dienos trukmę minutėmis (`workingMinutes`). Ciklo skaitiklis `minute` rodo, kiek minučių praėjo nuo atidarymo. Ciklas tęsiasi, kol praėjusios minutės ir rezervacijos trukmė kartu neviršija darbo dienos trukmės. Į sąrašą įrašomi tik `matchesStartStep` patikrą atitinkantys laikai. Pavyzdžiui, dirbant 07:00–23:00 darbo diena trunka 960 min. Pradėjus 21:30, nuo atidarymo būna praėję 870 min., todėl 90 min. rezervacija baigiasi lygiai 23:00. Ar pasirinktu laiku mašina ir gyventojas laisvi, tikrina `ReservationService`.
 
-**Pakeitimo pavyzdys.** Norint leisti pradėti kas 15 minučių, `ReservationSettings.START_STEP_MINUTES` pakeisčiau iš 30 į 15. Tą pačią žingsnio patikrą naudoja formai sudaromas sąrašas ir `createReservation`. Teste pasirinkčiau laisvą mašiną būsimą dieną, kai skalbykla atidaryta nuo 07:00. Patikrinčiau, ar formoje siūloma 07:15 ir nuo jos pavyksta rezervuoti, o 07:10 serveris atmeta. [Laiko žingsnis](src/main/java/ReservationSettings.java#L8) · [Laiko pasirinkimas formoje](src/main/java/PageRenderer.java#L134) · [Pradžios laiko testas](src/test/java/WebServerIntegrationTest.java#L153)
+**Pakeitimo pavyzdys.** Norint leisti pradėti kas 15 minučių, `ReservationSettings.START_STEP_MINUTES` pakeisčiau iš 30 į 15. Tą pačią žingsnio patikrą naudoja formai sudaromas sąrašas ir `createReservation`. Teste pasirinkčiau laisvą mašiną būsimą dieną, kai skalbykla atidaryta nuo 07:00. Patikrinčiau, ar formoje siūloma 07:15 ir nuo jos pavyksta rezervuoti, o 07:10 serveris atmeta. [Laiko žingsnis](src/main/java/ReservationSettings.java#L8) · [Laiko pasirinkimas formoje](src/main/java/PageRenderer.java#L136) · [Pradžios laiko testas](src/test/java/WebServerIntegrationTest.java#L153)
 
 **II etapo testai.** Visi 19 scenarijų paleidžiami su galutine rezervavimo logika. Pavyzdžiui, galima baigti rezervaciją lygiai 23:00, o gyventojas negali perskaityti ar atšaukti kito gyventojo rezervacijos net tame pačiame bendrabutyje. [II etapo testai](src/test/java/ReservationServiceTest.java) [WebServerIntegrationTest.residentCanCheckAvailabilityBookAndCancel](src/test/java/WebServerIntegrationTest.java#L167) tikrina laisvų laikų peržiūrą, rezervacijos sukūrimą, perskaitymą, konflikto atmetimą ir atšaukimą per HTTP. Per gynimą šie testai paleidžiami kartu su kitais žemiau nurodyta komanda.
 
@@ -102,9 +102,11 @@ Tikimasi 303 po prisijungimo ir 400 po atšaukimo bandymo. B gyventojas atnaujin
 
 **Kliento konfigūracija.** A administratoriui pakeitus A trukmę į 90 min., B liko 60 min. Tai matyti ir abiejų rezervacijų pabaigose. Bandymo eiga ir rezultatai pateikti [palaikomumo skyriuje](#pagrindinis-kokybės-atributas).
 
-**API užklausa.** Gavęs `GET /api/reservations`, serveris pirmiausia ieško galiojančios sesijos pagal slapuką. Jei jos neranda, tikrina užklausoje pateiktą `Authorization: Basic` antraštę. Prisijungimo duomenis patikrina PostgreSQL, o gyventojui grąžina jo būsimas rezervacijas. Tokią užklausą su antrašte ir be slapuko gali aptarnauti ir kitas serverio procesas, prisijungęs prie tos pačios bazės. [Paskyros nustatymas](src/main/java/HttpAuthentication.java#L37) · [JSON atsakymas](src/main/java/WebServer.java#L176)
+**API užklausa.** Gavęs užklausą, kurios kelias prasideda `/api/`, serveris perskaito `Authorization: Basic` antraštę ir per `PostgresAccounts` patikrina paskyrą PostgreSQL bazėje. Pavyzdžiui, `GET /api/reservations` pagal patikrintos gyventojo paskyros bendrabutį ir naudotojo ID atrenka jo būsimas rezervacijas ir grąžina JSON. Trūkstant antraštės arba pateikus neteisingą slaptažodį, serveris grąžina 401 net turint galiojantį HTML sesijos slapuką. Užklausai pakanka joje pateiktų prisijungimo duomenų ir bendros duomenų bazės, todėl ją gali aptarnauti ir naujas serverio procesas. [Paskyros nustatymas](src/main/java/HttpAuthentication.java#L37) · [JSON atsakymas](src/main/java/WebServer.java#L176)
 
-API prisijungimo patikrą galima pakartoti be ankstesnio prisijungimo ir be slapukų failo:
+Integracinis testas į abu API adresus siunčia A gyventojo sesijos slapuką. Su vienu slapuku laukiamas 401, o pridėjus B gyventojo prisijungimo duomenis ir paprašius B duomenų – 200. [API autentifikavimo testas](src/test/java/WebServerIntegrationTest.java#L224)
+
+Paleidus sistemą ir sulaukus prisijungimo puslapio, terminale galima palyginti tris API užklausas. Prisijungti per formą nereikia.
 
 ```bash
 curl -i http://localhost:8080/api/reservations
@@ -113,6 +115,15 @@ curl -i -u student_1_101:neteisingas http://localhost:8080/api/reservations
 ```
 
 2026-11-22 rankinio bandymo rezultatai: atitinkamai 401, 200 su JSON rezervacijomis ir 401. Įvesties `dormitoryId=2` tikrinimui antrai užklausai pridėjus `?dormitoryId=2` tikimasi 403; API adresą su parametru terminale reikia apgaubti kabutėmis.
+
+Norėdami patikrinti, kad užklausą gali aptarnauti naujas procesas, projekto aplanke perkraukite programos konteinerį. Antroji komanda palaukia, kol programa priims užklausą. Tikėtinas rezultatas – HTTP 200 ir gyventojo rezervacijų sąrašas jau nuo pirmos sėkmingai aptarnautos užklausos.
+
+```bash
+docker compose restart app
+curl -fsi --retry 30 --retry-all-errors --retry-delay 1 -u student_1_101:student_demo http://localhost:8080/api/reservations
+```
+
+2026-12-06 bandyme gyventojas per svetainę sukūrė rezervaciją 2031-01-15 nuo 15:00 iki 16:00. Su galiojančiu svetainės slapuku ir be `Basic` antraštės API grąžino 401. Su `Basic` ta pati API užklausa prieš programos perkrovimą ir po jo grąžino 200 ir identišką JSON su rezervacija. Po perkrovimo svetainė su ankstesniu slapuku nukreipė į `/login` (303).
 
 **Vietinis paleidimas.** [README](README.md) nurodo pradinį pasiruošimą ir vieną paleidimo komandą: `docker compose up --build -d`. [compose.yaml](compose.yaml) perduoda `JDBC_URL`, `DB_USER`, `DB_PASSWORD` ir `PORT`, taip pat `TZ=Europe/Vilnius` Java konteineriui, o PostgreSQL konteineriui – DB pavadinimą bei prisijungimo duomenis. `setup` konteineris pritaiko [darbo laiko taisyklę](database/working_hours.sql) ir [paskyrų nustatymus](database/accounts.sql). Visi demonstraciniai prievadai pririšti prie `127.0.0.1`. Prieš paleidimą turi būti laisvi vietiniai 8080 ir 5433 prievadai; kitą juos naudojančią programą ar ankstesnę projekto versiją reikia sustabdyti. Rankiniame bandyme po `docker compose down` ir `docker compose up -d` rezervacijos, klientų nustatymai bei paskyros išliko PostgreSQL tome. Duomenų išlikimo bandyme `down` vykdomas be `-v`.
 
@@ -124,7 +135,7 @@ curl -i -u student_1_101:neteisingas http://localhost:8080/api/reservations
 
 | I etapo planas | Įgyvendintas sprendimas | Priežastis ir pasekmė |
 | --- | --- | --- |
-| Java, reliacinė DB, paprasta sąsaja ir užklausos be serverio sesijos | Java 21 HTTP serveris, PostgreSQL, HTML formos ir dvi JSON GET užklausos; patogiam paskyrų keitimui naršyklė naudoja serverio sesiją | Prisijungęs gyventojas gali atlikti kelis veiksmus naršyklėje. Saugomus puslapius atveriant su slapuku, serveris ieško sesijos savo atmintyje, todėl perkrovus serverį naršyklėje reikia prisijungti iš naujo. Tiesioginė API užklausa gali perduoti `Basic` prisijungimo duomenis kiekvieną kartą. |
+| Java, reliacinė DB, paprasta sąsaja ir API užklausos be serverio sesijos | Java 21 HTTP serveris, PostgreSQL, HTML formos ir du JSON GET adresai. HTML formoms pridėta sesija, kad gyventojas galėtų atlikti kelis veiksmus su vienu prisijungimu. | Perkrovus serverį naršyklės sesija baigiasi. API klientas kiekvieną kartą siunčia `Basic` antraštę, todėl ta pati užklausa veikia ir po perkrovimo. |
 | A ir B trukmės nustatomos atskirai, rezervavimo taisyklė bendra | `reservation_minutes` laikoma kiekvieno bendrabučio DB eilutėje | 90/60 bandymas patvirtina I etapo palaikomumo tikslą |
 | I etape pagrindinis modulis ir keturios gyventojo funkcijos; administratorius numatytas vėlesniam etapui | Išliko tos pačios gyventojo funkcijos, pridėti prisijungimas, administratoriaus trukmės keitimas ir paskyros kūrimas | Įgyvendintos III etapo rolės ir kliento nustatymas, nepakeičiant patvirtintos rezervavimo idėjos |
 

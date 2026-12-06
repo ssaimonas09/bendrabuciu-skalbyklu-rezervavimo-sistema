@@ -34,12 +34,11 @@ final class HttpAuthentication {
                 + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
     }
 
-    Account authenticateRequest(HttpExchange exchange, boolean allowBasic) {
-        Account account = sessions.find(readSessionToken(exchange));
-        if (account == null && allowBasic) {
+    Account authenticateRequest(HttpExchange exchange, boolean apiRequest) {
+        if (apiRequest) {
             return authenticateBasic(exchange);
         }
-        return account;
+        return sessions.find(readSessionToken(exchange));
     }
 
     private static String readSessionToken(HttpExchange exchange) {

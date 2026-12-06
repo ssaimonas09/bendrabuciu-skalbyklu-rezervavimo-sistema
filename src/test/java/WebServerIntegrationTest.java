@@ -207,14 +207,35 @@ public class WebServerIntegrationTest {
     @Test
     void logoutInvalidatesSessionCookie() throws Exception {
         String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
-        HttpRequest reservations = HttpRequest.newBuilder(URI.create(base + "/api/reservations"))
+        HttpRequest home = HttpRequest.newBuilder(URI.create(base + "/"))
                 .header("Cookie", cookie).GET().build();
-        assertEquals(200, client.send(reservations, HttpResponse.BodyHandlers.discarding()).statusCode());
+        assertEquals(200, client.send(home, HttpResponse.BodyHandlers.discarding()).statusCode());
 
-        HttpRequest logout = HttpRequest.newBuilder(URI.create(base + "/logout"))
-                .header("Cookie", cookie).POST(HttpRequest.BodyPublishers.noBody()).build();
-        assertEquals(303, client.send(logout, HttpResponse.BodyHandlers.discarding()).statusCode());
-        assertEquals(401, client.send(reservations, HttpResponse.BodyHandlers.discarding()).statusCode());
+        HttpResponse<String> logout = postForm("/logout", cookie, "");
+        assertEquals(303, logout.statusCode());
+        assertEquals("/login", logout.headers().firstValue("Location").orElseThrow());
+
+        HttpResponse<Void> afterLogout = client.send(home, HttpResponse.BodyHandlers.discarding());
+        assertEquals(303, afterLogout.statusCode());
+        assertEquals("/login", afterLogout.headers().firstValue("Location").orElseThrow());
+    }
+
+    @Test
+    void apiUsesBasicCredentialsIndependentlyOfBrowserSession() throws Exception {
+        String cookieA = signInAndGetCookie(STUDENT_CREDENTIALS);
+        String credentialsB = "student_2_101:student_demo";
+        String reservationsB = "/api/reservations?dormitoryId=" + DORMITORY_B_ID;
+        String availabilityB = "/api/availability?dormitoryId=" + DORMITORY_B_ID
+                + "&machineId=" + MACHINE_ID + "&date=" + bookingDate;
+
+        for (String path : List.of(reservationsB, availabilityB)) {
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path))
+                    .header("Cookie", cookieA).GET();
+            assertEquals(401, client.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode(), path);
+
+            request.header("Authorization", basicAuthorization(credentialsB));
+            assertEquals(200, client.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode(), path);
+        }
     }
 
     private LocalDateTime firstCommonStart() {

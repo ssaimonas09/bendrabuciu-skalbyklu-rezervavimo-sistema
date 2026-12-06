@@ -46,7 +46,7 @@ public class PageRenderer {
     }
 
     private String renderHome(Account account, String message, String content) throws IOException {
-        return wrapInPageTemplate(renderAccountBar(account) + message + content + renderApiLinks());
+        return wrapInPageTemplate(renderAccountBar(account) + message + content + renderApiExample());
     }
 
     private String renderAccountBar(Account account) {
@@ -112,9 +112,11 @@ public class PageRenderer {
         return body.toString();
     }
 
-    private String renderApiLinks() {
+    private String renderApiExample() {
         return "<details class='api'><summary>Techninė informacija</summary>"
-                + "<p>JSON API: <a href='/api/reservations'>rezervacijos</a></p></details>";
+                + "<p>Rezervacijų API pavyzdys. Vietoje VARDAS įrašykite savo prisijungimo vardą. "
+                + "Slaptažodžio paprašys terminalas.</p>"
+                + "<code>curl -u VARDAS http://localhost:8080/api/reservations</code></details>";
     }
 
     public String renderMessage(String text) {

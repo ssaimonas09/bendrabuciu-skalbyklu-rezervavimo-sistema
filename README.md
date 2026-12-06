@@ -36,7 +36,13 @@ Sustabdymas: `docker compose down`. PostgreSQL duomenys išlieka Docker tome. `s
 - Abiejų bendrabučių administratoriai iš pradžių nustato 60 min. trukmę. Tada A administratorius ją pakeičia į 90 min. Abu gyventojai pasirenka tą patį laisvą laiką, nuo kurio jų rezervacijos telpa į darbo valandas. Pavyzdžiui, pradėjus 15:00, A rezervacija baigiasi 16:30, o B – 16:00. [Bandymo žingsniai ir rezultatai](III_etapas_architektura.md#pagrindinis-kokybės-atributas).
 - Gyventojas negali keisti administratoriaus nustatymų (403). A administratorius negali pakeisti B nustatymų (403).
 
-Puslapis naudoja HTML formas be JavaScript. Prisijungus serveris sukuria 8 valandų sesiją ir naršyklei perduoda `HttpOnly` slapuką; atsijungus sesija panaikinama. Perkrovus serverį reikia prisijungti iš naujo. JSON adresai: `GET /api/reservations` ir `GET /api/availability?machineId=2&date=2030-11-20`. Naršyklė juos pasiekia su sesijos slapuku; tiesioginės API užklausos taip pat priima `Authorization: Basic` antraštę, bet naršyklės puslapiai ją ignoruoja.
+Naršyklės sąsaja naudoja HTML formas be JavaScript. Prisijungus serveris sukuria iki 8 valandų galiojančią sesiją ir perduoda `HttpOnly` slapuką. Atsijungus arba perkrovus serverį, norint vėl atverti savo puslapį reikia prisijungti iš naujo.
+
+Abu JSON API adresai (`GET /api/reservations` ir `GET /api/availability?machineId=2&date=2030-11-20`) kiekvienoje užklausoje reikalauja `Authorization: Basic` antraštės. Gavęs vien naršyklės slapuką, API grąžina 401. Paleidus sistemą, šia komanda galima gauti A gyventojo būsimų rezervacijų sąrašą dar prieš pirmą prisijungimą per HTML formą. Tikėtinas atsakymas – HTTP 200 ir JSON masyvas. Jei rezervacijų nėra, grąžinama `[]`.
+
+```bash
+curl -i -u student_1_101:student_demo http://localhost:8080/api/reservations
+```
 
 ## Automatiniai testai
 
@@ -45,6 +51,8 @@ Po Docker Desktop paleidimo projekto aplanke vykdykite:
 ```bash
 docker compose run --build --rm app mvn test
 ```
+
+2026-12-06 su atskira „PostgreSQL 17“ baze praėjo visi 32 testai, įskaitant abiejų API adresų autentifikavimo ir svetainės atsijungimo patikras. Klaidų ir praleistų testų buvo 0.
 
 Abu rezervavimo integraciniai testai kviečia `getAvailableStartTimes`. Šis metodas pagal bendrabučio ID iš PostgreSQL gauna darbo valandas, rezervacijos trukmę ir esamas rezervacijas. Rezervavimo ir atšaukimo testas pasirenka pirmą laisvą A laiką. Trukmės testui reikia bent vieno laiko, kuris laisvas abiejuose bendrabučiuose. Testas pasirenka pirmą tokį laiką ir patikrina, ar nuo jo A rezervacija trunka 90 min., o B – 60 min. [Rezervavimo ir atšaukimo testas](src/test/java/WebServerIntegrationTest.java#L167) · [Trukmės testas](src/test/java/WebServerIntegrationTest.java#L124).
 
@@ -70,9 +78,9 @@ docker compose exec db psql -U laundry -d laundry -c "UPDATE dormitories SET ope
 | [ReservationServiceTest](src/test/java/ReservationServiceTest.java) | Visi 19 II etapo scenarijų. Jie tikrina rezervavimą, laiko ribas, mašinos ir gyventojo konfliktus, prieigą prie savų rezervacijų ir atšaukimą |
 | [ReservationSettingsTest](src/test/java/ReservationSettingsTest.java) | Su teste nurodytais A ir B nustatymais pradėjus 15:00, pabaiga yra atitinkamai 16:30 ir 16:00. Antras testas tikrina, kokius pradžios laikus forma pasiūlo skalbyklai dirbant 06:00–08:15. |
 | [PostgresReservationRepositoryTest](src/test/java/PostgresReservationRepositoryTest.java) | Įrašo rezervaciją į PostgreSQL ir per kitą saugyklos objektą perskaito jos numerius bei laikus. Patikrina, kad kito bendrabučio sąraše įrašo nėra, o ištrynus jis dingsta ir iš savojo. |
-| [WebServerIntegrationTest](src/test/java/WebServerIntegrationTest.java) | 9 HTTP testai tikrina prisijungimą, prieigą prie savo bendrabučio, trukmės keitimo teises ir ribas, A ir B rezervacijų trukmes, netinkamą datą ir laiką, rezervavimą iki atšaukimo ir atsijungimą. |
+| [WebServerIntegrationTest](src/test/java/WebServerIntegrationTest.java) | 10 HTTP testų tikrina API užklausų autentifikavimą, naršyklės sesiją ir atsijungimą, prieigą prie savo bendrabučio, trukmės keitimo teises ir ribas, A ir B rezervacijų trukmes, netinkamą datą ir laiką bei rezervavimą iki atšaukimo. |
 
-Rinkinyje yra 31 testas. 20 vienetinių testų tikrina rezervavimo taisykles ir trukmės skaičiavimą. Vienas testas tikrina formos siūlomus laikus naudodamas projekto HTML šabloną. Kiti 10 yra integraciniai testai su PostgreSQL. Nurodyta Docker komanda paleidžia juos visus. Paleidus Maven be `JDBC_URL`, 10 integracinių testų praleidžiami.
+Rinkinyje yra 32 testai. 20 vienetinių testų tikrina rezervavimo taisykles ir trukmės skaičiavimą. Vienas testas tikrina formos siūlomus laikus naudodamas projekto HTML šabloną. Dar 11 integracinių testų naudoja PostgreSQL. Nurodyta Docker komanda paleidžia visą rinkinį. Paleidus Maven be `JDBC_URL`, šie 11 testų praleidžiami.
 
 ## Kur rasti kodą
 
