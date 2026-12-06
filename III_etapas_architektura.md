@@ -108,15 +108,14 @@ Tikimasi 303 po prisijungimo ir 400 po atšaukimo bandymo. B gyventojas atnaujin
 
 Integracinis testas į abu API adresus siunčia A gyventojo sesijos slapuką. Su vienu slapuku laukiamas 401, o pridėjus B gyventojo prisijungimo duomenis ir paprašius B duomenų – 200. [API autentifikavimo testas](src/test/java/WebServerIntegrationTest.java#L224)
 
-Paleidus sistemą ir sulaukus prisijungimo puslapio, terminale galima palyginti tris API užklausas. Prisijungti per formą nereikia.
+**API prisijungimo patikra**
+
+Pirmoji užklausa siunčiama be prisijungimo duomenų, antroji – su klaidingu slaptažodžiu. Per 2026-11-22 bandymą abi gavo `401 Unauthorized`.
 
 ```bash
 curl -i http://localhost:8080/api/reservations
-curl -i -u student_1_101:student_demo http://localhost:8080/api/reservations
 curl -i -u student_1_101:neteisingas http://localhost:8080/api/reservations
 ```
-
-2026-11-22 rankinio bandymo rezultatai: atitinkamai 401, 200 su JSON rezervacijomis ir 401.
 
 **Bendrabučių prieigos patikra**
 
@@ -132,11 +131,13 @@ Tas pats A gyventojas prašo B bendrabučio duomenų. Pakeičiamas tik bendrabu�
 curl -i -u student_1_101:student_demo 'http://localhost:8080/api/reservations?dormitoryId=2'
 ```
 
-Norėdami patikrinti, kad užklausą gali aptarnauti naujas procesas, projekto aplanke perkraukite programos konteinerį. Antroji komanda palaukia, kol programa priims užklausą. Tikėtinas rezultatas – HTTP 200 ir gyventojo rezervacijų sąrašas jau nuo pirmos sėkmingai aptarnautos užklausos.
+**API patikra po perkrovimo**
+
+Perkraukite programos konteinerį ir pakartokite A gyventojo užklausą su `dormitoryId=1`. Komanda palaukia, kol programa vėl priims užklausas. Palyginkite rezultatą su gautu prieš perkrovimą – laukiamas `200 OK` ir tas pats rezervacijų sąrašas.
 
 ```bash
 docker compose restart app
-curl -fsi --retry 30 --retry-all-errors --retry-delay 1 -u student_1_101:student_demo http://localhost:8080/api/reservations
+curl -fsi --retry 30 --retry-all-errors --retry-delay 1 -u student_1_101:student_demo 'http://localhost:8080/api/reservations?dormitoryId=1'
 ```
 
 2026-12-06 bandyme gyventojas per svetainę sukūrė rezervaciją 2031-01-15 nuo 15:00 iki 16:00. Su galiojančiu svetainės slapuku ir be `Basic` antraštės API grąžino 401. Su `Basic` ta pati API užklausa prieš programos perkrovimą ir po jo grąžino 200 ir identišką JSON su rezervacija. Po perkrovimo svetainė su ankstesniu slapuku nukreipė į `/login` (303).
