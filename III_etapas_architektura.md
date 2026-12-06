@@ -114,7 +114,21 @@ curl -i -u student_1_101:student_demo http://localhost:8080/api/reservations
 curl -i -u student_1_101:neteisingas http://localhost:8080/api/reservations
 ```
 
-2026-11-22 rankinio bandymo rezultatai: atitinkamai 401, 200 su JSON rezervacijomis ir 401. Įvesties `dormitoryId=2` tikrinimui antrai užklausai pridėjus `?dormitoryId=2` tikimasi 403; API adresą su parametru terminale reikia apgaubti kabutėmis.
+2026-11-22 rankinio bandymo rezultatai: atitinkamai 401, 200 su JSON rezervacijomis ir 401.
+
+**Bendrabučių prieigos patikra**
+
+A gyventojas prašo savo rezervacijų (`dormitoryId=1`). Tikėtinas atsakymas – `200 OK` ir jo būsimų rezervacijų sąrašas.
+
+```bash
+curl -i -u student_1_101:student_demo 'http://localhost:8080/api/reservations?dormitoryId=1'
+```
+
+Tas pats A gyventojas prašo B bendrabučio duomenų. Pakeičiamas tik bendrabučio numeris (`dormitoryId=2`). Tikėtinas atsakymas – `403 Forbidden`.
+
+```bash
+curl -i -u student_1_101:student_demo 'http://localhost:8080/api/reservations?dormitoryId=2'
+```
 
 Norėdami patikrinti, kad užklausą gali aptarnauti naujas procesas, projekto aplanke perkraukite programos konteinerį. Antroji komanda palaukia, kol programa priims užklausą. Tikėtinas rezultatas – HTTP 200 ir gyventojo rezervacijų sąrašas jau nuo pirmos sėkmingai aptarnautos užklausos.
 
