@@ -83,6 +83,8 @@ BUILD SUCCESS
 
 2026-12-06, pridėjus testą, kuris patikrina, kad abu API adresai autentifikuoja užklausas nepriklausomai nuo naršyklės sesijos, su „PostgreSQL 17“ sėkmingai įvykdyti visi 32 testai (0 klaidų, 0 praleistų testų). [Pridėtas API testas](src/test/java/WebServerIntegrationTest.java#L224)
 
+Tą pačią dieną vienas PostgreSQL rezervacijų saugyklos testas išskaidytas į tris. Atskirai patikrinti išsaugotos rezervacijos duomenys, bendrabučių atskyrimas ir ištrynimas. Todėl rinkinio dydis padidėjo nuo 32 iki 34. Su „PostgreSQL 17“ praėjo visi 34 testai (0 klaidų, 0 praleistų testų). [Saugyklos testai](src/test/java/PostgresReservationRepositoryTest.java#L43)
+
 ## SaaS veikimas ir paleidimas
 
 **Prisijungimas.** `HttpAuthentication.signIn` per `PostgresAccounts` patikrina slaptažodį. Jei prisijungti pavyksta, `SessionManager` sukuria sesiją, o naršyklė gauna `HttpOnly` slapuką. Sesija galioja iki 8 valandų. Atsijungus `signOut` ją panaikina. [Prisijungimo ir atsijungimo kodas](src/main/java/HttpAuthentication.java#L17) · [Atsijungimo testas](src/test/java/WebServerIntegrationTest.java#L208)

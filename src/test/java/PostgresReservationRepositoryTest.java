@@ -1,3 +1,5 @@
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -13,44 +15,59 @@ public class PostgresReservationRepositoryTest {
     private static final int STUDENT_ID = 101;
     private static final int MACHINE_ID = 2;
 
-    @Test
-    void savesReadsAndDeletesReservationInOwnDormitory() {
+    private PostgresReservationRepository writer;
+    private PostgresReservationRepository reader;
+    private Reservation reservation;
+
+    @BeforeEach
+    void saveTestReservation() {
         String url = System.getenv("JDBC_URL");
         assumeTrue(url != null && !url.isBlank(), "PostgreSQL reikalingas tik integraciniam testui");
 
         String dbUser = System.getenv("DB_USER");
         String dbPassword = System.getenv("DB_PASSWORD");
-        PostgresReservationRepository writer = new PostgresReservationRepository(
-                url, dbUser, dbPassword);
+        writer = new PostgresReservationRepository(url, dbUser, dbPassword);
+        reader = new PostgresReservationRepository(url, dbUser, dbPassword);
         LocalDateTime start = LocalDateTime.of(2099, 1, 1, 15, 0);
-        Reservation reservation = new Reservation(
+        reservation = new Reservation(
                 writer.generateId(), DORMITORY_A_ID, STUDENT_ID, MACHINE_ID,
                 start, start.plusHours(1));
-
-        try {
-            writer.save(reservation);
-            PostgresReservationRepository reader = new PostgresReservationRepository(
-                    url, dbUser, dbPassword);
-
-            Reservation readBack = findReservationById(reader, DORMITORY_A_ID, reservation.getId());
-            assertNotNull(readBack);
-            assertEquals(DORMITORY_A_ID, readBack.getDormitoryId());
-            assertEquals(STUDENT_ID, readBack.getUserId());
-            assertEquals(MACHINE_ID, readBack.getWashingMachineId());
-            assertEquals(reservation.getStartTime(), readBack.getStartTime());
-            assertEquals(reservation.getEndTime(), readBack.getEndTime());
-            assertNull(findReservationById(reader, DORMITORY_B_ID, reservation.getId()));
-        } finally {
-            writer.delete(reservation);
-        }
-
-        assertNull(findReservationById(writer, DORMITORY_A_ID, reservation.getId()));
+        writer.save(reservation);
     }
 
-    private Reservation findReservationById(PostgresReservationRepository repository, int dormitoryId, int id) {
-        for (Reservation reservation : repository.findByDormitoryId(dormitoryId)) {
-            if (reservation.getId() == id) {
-                return reservation;
+    @AfterEach
+    void cleanUpTestReservation() {
+        if (reservation != null) writer.delete(reservation);
+    }
+
+    @Test
+    void readsSavedReservationWithOriginalValues() {
+        Reservation readBack = findTestReservation(DORMITORY_A_ID);
+        assertNotNull(readBack);
+        assertEquals(DORMITORY_A_ID, readBack.getDormitoryId());
+        assertEquals(STUDENT_ID, readBack.getUserId());
+        assertEquals(MACHINE_ID, readBack.getWashingMachineId());
+        assertEquals(reservation.getStartTime(), readBack.getStartTime());
+        assertEquals(reservation.getEndTime(), readBack.getEndTime());
+    }
+
+    @Test
+    void excludesReservationFromOtherDormitory() {
+        assertNotNull(findTestReservation(DORMITORY_A_ID));
+        assertNull(findTestReservation(DORMITORY_B_ID));
+    }
+
+    @Test
+    void deletesSavedReservation() {
+        assertNotNull(findTestReservation(DORMITORY_A_ID));
+        writer.delete(reservation);
+        assertNull(findTestReservation(DORMITORY_A_ID));
+    }
+
+    private Reservation findTestReservation(int dormitoryId) {
+        for (Reservation found : reader.findByDormitoryId(dormitoryId)) {
+            if (found.getId() == reservation.getId()) {
+                return found;
             }
         }
         return null;
