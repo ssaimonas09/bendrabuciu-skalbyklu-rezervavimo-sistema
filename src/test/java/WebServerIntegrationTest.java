@@ -74,14 +74,18 @@ public class WebServerIntegrationTest {
     }
 
     @Test
-    void residentCanQueryOnlyOwnDormitory() throws Exception {
+    void residentCanQueryReservationsOnlyInOwnDormitory() throws Exception {
         String reservationsPath = "/api/reservations?dormitoryId=";
         assertEquals(200, getApiResponse(reservationsPath + DORMITORY_A_ID, STUDENT_CREDENTIALS).statusCode());
         assertEquals(403, getApiResponse(reservationsPath + DORMITORY_B_ID, STUDENT_CREDENTIALS).statusCode());
+    }
 
-        String otherDormitory = "/api/availability?machineId=" + MACHINE_ID
-                + "&date=" + bookingDate + "&dormitoryId=" + DORMITORY_B_ID;
-        assertEquals(403, getApiResponse(otherDormitory, STUDENT_CREDENTIALS).statusCode());
+    @Test
+    void residentCanQueryAvailabilityOnlyInOwnDormitory() throws Exception {
+        String availabilityPath = "/api/availability?machineId=" + MACHINE_ID
+                + "&date=" + bookingDate + "&dormitoryId=";
+        assertEquals(200, getApiResponse(availabilityPath + DORMITORY_A_ID, STUDENT_CREDENTIALS).statusCode());
+        assertEquals(403, getApiResponse(availabilityPath + DORMITORY_B_ID, STUDENT_CREDENTIALS).statusCode());
     }
 
     @Nested
