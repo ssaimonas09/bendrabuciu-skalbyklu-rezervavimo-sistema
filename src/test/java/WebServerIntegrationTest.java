@@ -23,7 +23,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -175,9 +174,7 @@ public class WebServerIntegrationTest {
 
     @Test
     void residentCanCheckAvailabilityBookAndCancel() throws Exception {
-        List<LocalDateTime> availableStarts = service.getAvailableStartTimes(studentA, machineA, bookingDate);
-        assertFalse(availableStarts.isEmpty(), "Bandymo dieną reikia laisvo laiko A bendrabutyje.");
-        LocalDateTime start = availableStarts.getFirst();
+        LocalDateTime start = firstAvailableStart(bookingDate);
         String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
         String machineAndDate = "machineId=" + MACHINE_ID + "&date=" + bookingDate;
         String availabilityPath = "/api/availability?" + machineAndDate;
@@ -193,24 +190,34 @@ public class WebServerIntegrationTest {
             int id = bookings.getFirst().getId();
 
             assertFalse(availableTimesAt(availabilityPath).contains(requestedStart));
-
-            HttpResponse<String> duplicate = postForm("/reservations", cookie, reservationForm);
-            assertEquals(400, duplicate.statusCode());
-            assertTrue(duplicate.body().contains("Pasirinktas laikas jau užimtas."));
-
-            List<Integer> reservationIds = residentReservationIds();
-            assertTrue(reservationIds.contains(id));
+            assertTrue(residentReservationIds().contains(id));
 
             HttpResponse<String> cancellation = postForm("/cancel", cookie, "reservationId=" + id);
             assertEquals(200, cancellation.statusCode());
-            assertTrue(studentBookingsAt(start).isEmpty());
-            for (Reservation remaining : repository.findByDormitoryId(DORMITORY_A_ID)) {
-                assertNotEquals(id, remaining.getId());
-            }
+            assertTrue(availableTimesAt(availabilityPath).contains(requestedStart));
+            assertFalse(residentReservationIds().contains(id));
         } finally {
-            for (Reservation booking : studentBookingsAt(start)) {
-                repository.delete(booking);
-            }
+            deleteStudentBookingsAt(start);
+        }
+    }
+
+    @Test
+    void bookingRejectsAlreadyReservedTime() throws Exception {
+        LocalDate date = bookingDate.plusDays(1);
+        LocalDateTime start = firstAvailableStart(date);
+        String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
+        String machineAndDate = "machineId=" + MACHINE_ID + "&date=" + date;
+        String form = formWithTime(machineAndDate, start.toLocalTime().toString());
+
+        try {
+            assertEquals(200, postForm("/reservations", cookie, form).statusCode());
+            HttpResponse<String> duplicate = postForm("/reservations", cookie, form);
+
+            assertEquals(400, duplicate.statusCode());
+            assertTrue(duplicate.body().contains("Pasirinktas laikas jau užimtas."));
+            assertEquals(1, studentBookingsAt(start).size());
+        } finally {
+            deleteStudentBookingsAt(start);
         }
     }
 
@@ -248,6 +255,12 @@ public class WebServerIntegrationTest {
         }
     }
 
+    private LocalDateTime firstAvailableStart(LocalDate date) {
+        List<LocalDateTime> starts = service.getAvailableStartTimes(studentA, machineA, date);
+        assertFalse(starts.isEmpty(), "Bandymo dieną reikia laisvo laiko A bendrabutyje.");
+        return starts.getFirst();
+    }
+
     private LocalDateTime firstCommonStart() {
         List<LocalDateTime> startsA = service.getAvailableStartTimes(studentA, machineA, bookingDate);
         List<LocalDateTime> startsB = service.getAvailableStartTimes(studentB, machineB, bookingDate);
@@ -266,6 +279,12 @@ public class WebServerIntegrationTest {
             }
         }
         return bookings;
+    }
+
+    private void deleteStudentBookingsAt(LocalDateTime start) {
+        for (Reservation booking : studentBookingsAt(start)) {
+            repository.delete(booking);
+        }
     }
 
     private List<String> availableTimesAt(String path) throws Exception {
