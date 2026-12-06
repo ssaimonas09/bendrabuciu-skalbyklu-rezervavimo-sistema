@@ -1,3 +1,5 @@
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -11,8 +13,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ReservationSettingsTest {
     private static final int DORMITORY_A_ID = 1;
@@ -43,21 +43,16 @@ public class ReservationSettingsTest {
     }
 
     @Test
-    void bookingFormOffersOnlyStartsThatFitBeforeClosing() throws IOException {
+    void bookingFormOffersExpectedStartTimesWithinWorkingHours() throws IOException {
         ReservationSettings settings = new ReservationSettings(60, LocalTime.of(6, 0), LocalTime.of(8, 15));
         Account resident = new Account(new User(STUDENT_ID, "A", DORMITORY_A_ID), "RESIDENT");
         WashingMachine machine = new WashingMachine(MACHINE_ID, DORMITORY_A_ID);
 
         String page = new PageRenderer().renderResidentHome(resident, "", List.of(machine), List.of(), settings);
 
-        assertFalse(offersStartTime(page, "05:30"));
-        assertTrue(offersStartTime(page, "06:00"));
-        assertTrue(offersStartTime(page, "06:30"));
-        assertTrue(offersStartTime(page, "07:00"));
-        assertFalse(offersStartTime(page, "07:30"));
-    }
-
-    private boolean offersStartTime(String page, String time) {
-        return page.contains("<option value='" + time + "'");
+        List<String> offeredTimes = Jsoup.parse(page)
+                .select("form[action='/reservations'] select[name=time]:not([disabled]) option:not([disabled])")
+                .stream().map(Element::val).toList();
+        assertEquals(List.of("06:00", "06:30", "07:00"), offeredTimes);
     }
 }

@@ -107,24 +107,26 @@ public class WebServerIntegrationTest {
         }
 
         @Test
-        void durationChangeRequiresAnAdministratorOfThatDormitory() throws Exception {
+        void residentCannotChangeReservationDuration() throws Exception {
             assertEquals(403, changeDurationAs(STUDENT_CREDENTIALS, DORMITORY_A_ID, 90));
-            assertEquals(403, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_B_ID, 90));
-
             assertEquals(60, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
+        }
+
+        @Test
+        void administratorCannotChangeAnotherDormitoryDuration() throws Exception {
+            assertEquals(403, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_B_ID, 90));
             assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).getDurationMinutes());
         }
 
         @Test
         void acceptsMaximumDurationAndRejectsOneMinuteMore() throws Exception {
-            int maximum = ReservationSettings.MAX_DURATION_MINUTES;
-            assertEquals(200, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, maximum));
-            assertEquals(400, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, maximum + 1));
-            assertEquals(maximum, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
+            assertEquals(200, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, 120));
+            assertEquals(400, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, 121));
+            assertEquals(120, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
         }
 
         @Test
-        void durationChangeAffectsOnlyReservationsInOwnDormitory() throws Exception {
+        void durationChangeAffectsOnlyNewBookingsInOwnDormitory() throws Exception {
             assertEquals(200, changeDurationAs(ADMIN_CREDENTIALS, DORMITORY_A_ID, 90));
             assertEquals(90, settings.findForDormitory(DORMITORY_A_ID).getDurationMinutes());
             assertEquals(60, settings.findForDormitory(DORMITORY_B_ID).getDurationMinutes());
@@ -173,31 +175,47 @@ public class WebServerIntegrationTest {
     }
 
     @Test
-    void residentCanCheckAvailabilityBookAndCancel() throws Exception {
+    void bookingRemovesStartFromAvailability() throws Exception {
         LocalDateTime start = firstAvailableStart(bookingDate);
         String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
         String machineAndDate = "machineId=" + MACHINE_ID + "&date=" + bookingDate;
-        String availabilityPath = "/api/availability?" + machineAndDate;
         String reservationForm = formWithTime(machineAndDate, start.toLocalTime().toString());
-        String requestedStart = start.toString();
-
-        assertTrue(availableTimesAt(availabilityPath).contains(requestedStart));
+        assertTrue(availableTimesOn(bookingDate).contains(start.toString()));
 
         try {
             assertEquals(200, postForm("/reservations", cookie, reservationForm).statusCode());
-            List<Reservation> bookings = studentBookingsAt(start);
-            assertEquals(1, bookings.size());
-            int id = bookings.getFirst().getId();
-
-            assertFalse(availableTimesAt(availabilityPath).contains(requestedStart));
-            assertTrue(residentReservationIds().contains(id));
-
-            HttpResponse<String> cancellation = postForm("/cancel", cookie, "reservationId=" + id);
-            assertEquals(200, cancellation.statusCode());
-            assertTrue(availableTimesAt(availabilityPath).contains(requestedStart));
-            assertFalse(residentReservationIds().contains(id));
+            assertFalse(availableTimesOn(bookingDate).contains(start.toString()));
         } finally {
             deleteStudentBookingsAt(start);
+        }
+    }
+
+    @Test
+    void cancellationRestoresStartToAvailability() throws Exception {
+        LocalDateTime start = firstAvailableStart(bookingDate);
+        String cookie = signInAndGetCookie(STUDENT_CREDENTIALS);
+        Reservation booking = service.createReservation(studentA, machineA, start);
+        try {
+            assertFalse(availableTimesOn(bookingDate).contains(start.toString()));
+            HttpResponse<String> cancellation = postForm("/cancel", cookie, "reservationId=" + booking.getId());
+
+            assertEquals(200, cancellation.statusCode());
+            assertTrue(availableTimesOn(bookingDate).contains(start.toString()));
+        } finally {
+            repository.delete(booking);
+        }
+    }
+
+    @Test
+    void residentReservationListIncludesBookingUntilCancellation() throws Exception {
+        LocalDateTime start = firstAvailableStart(bookingDate);
+        Reservation booking = service.createReservation(studentA, machineA, start);
+        try {
+            assertTrue(residentReservationIds().contains(booking.getId()));
+            service.cancelReservation(studentA, booking.getId());
+            assertFalse(residentReservationIds().contains(booking.getId()));
+        } finally {
+            repository.delete(booking);
         }
     }
 
@@ -287,7 +305,8 @@ public class WebServerIntegrationTest {
         }
     }
 
-    private List<String> availableTimesAt(String path) throws Exception {
+    private List<String> availableTimesOn(LocalDate date) throws Exception {
+        String path = "/api/availability?machineId=" + MACHINE_ID + "&date=" + date;
         List<String> times = new ArrayList<>();
         for (JsonElement time : residentApiList(path)) {
             assertTrue(time.isJsonPrimitive() && time.getAsJsonPrimitive().isString(),

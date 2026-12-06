@@ -42,7 +42,7 @@ public class PostgresReservationRepositoryTest {
 
     @Test
     void readsSavedReservationWithOriginalValues() {
-        Reservation readBack = findTestReservation(DORMITORY_A_ID);
+        Reservation readBack = findReservation(DORMITORY_A_ID, reservation.getId());
         assertNotNull(readBack);
         assertEquals(DORMITORY_A_ID, readBack.getDormitoryId());
         assertEquals(STUDENT_ID, readBack.getUserId());
@@ -53,20 +53,31 @@ public class PostgresReservationRepositoryTest {
 
     @Test
     void excludesReservationFromOtherDormitory() {
-        assertNotNull(findTestReservation(DORMITORY_A_ID));
-        assertNull(findTestReservation(DORMITORY_B_ID));
+        assertNotNull(findReservation(DORMITORY_A_ID, reservation.getId()));
+        assertNull(findReservation(DORMITORY_B_ID, reservation.getId()));
     }
 
     @Test
-    void deletesSavedReservation() {
-        assertNotNull(findTestReservation(DORMITORY_A_ID));
-        writer.delete(reservation);
-        assertNull(findTestReservation(DORMITORY_A_ID));
+    void deletesOnlyTheSelectedReservation() {
+        LocalDateTime nextStart = reservation.getEndTime();
+        Reservation other = new Reservation(writer.generateId(), DORMITORY_A_ID, STUDENT_ID,
+                MACHINE_ID, nextStart, nextStart.plusHours(1));
+        try {
+            writer.save(other);
+            assertNotNull(findReservation(DORMITORY_A_ID, reservation.getId()));
+
+            writer.delete(reservation);
+
+            assertNull(findReservation(DORMITORY_A_ID, reservation.getId()));
+            assertNotNull(findReservation(DORMITORY_A_ID, other.getId()));
+        } finally {
+            writer.delete(other);
+        }
     }
 
-    private Reservation findTestReservation(int dormitoryId) {
+    private Reservation findReservation(int dormitoryId, int reservationId) {
         for (Reservation found : reader.findByDormitoryId(dormitoryId)) {
-            if (found.getId() == reservation.getId()) {
+            if (found.getId() == reservationId) {
                 return found;
             }
         }

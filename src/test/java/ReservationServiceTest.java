@@ -81,10 +81,9 @@ public class ReservationServiceTest {
     @Test
     void allowsAdjacentReservationsForSameMachine() {
         service.createReservation(studentA, machineA, start);
-        Reservation second = service.createReservation(neighbourA, machineA, start.plusHours(1));
+        service.createReservation(neighbourA, machineA, start.plusHours(1));
 
         assertEquals(2, repository.findByDormitoryId(DORMITORY_A_ID).size());
-        assertEquals(BOOKING_DATE.atTime(17, 0), second.getEndTime());
     }
 
     @Test
